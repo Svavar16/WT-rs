@@ -1,0 +1,80 @@
+html,
+body {
+  height: 100%;
+}
+body {
+  margin: 0;
+  font-family: Roboto, 'Helvetica Neue', sans-serif;
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+}
+
+.page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 16px 96px;
+}
+/* Element + class beats Material's own mat-card-content / mat-dialog-content display rules. */
+.stack,
+mat-card-content.stack,
+mat-dialog-content.stack {
+  display: flex;
+  flex-direction: column;
+  /* Outlined labels sit on the top border, so leave room above each field for them. */
+  gap: 16px;
+}
+mat-card-content.stack,
+mat-dialog-content.stack {
+  padding-top: 8px;
+}
+.stack mat-form-field {
+  width: 100%;
+}
+.narrow {
+  max-width: 420px;
+  margin: 0 auto;
+}
+.centered {
+  text-align: center;
+  padding-top: 48px;
+}
+.auth-card {
+  max-width: 420px;
+  margin: 48px auto 0;
+}
+.form-card {
+  margin-top: 16px;
+}
+.notice {
+  background: var(--mat-sys-secondary-container);
+}
+.auth-actions {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.form-error {
+  color: var(--mat-sys-error);
+  margin: 0;
+}
+
+/* Destructive buttons: Material 3 has no warn palette, so point the button tokens at the error colour. */
+.warn {
+  --mat-button-filled-container-color: var(--mat-sys-error);
+  --mat-button-filled-label-text-color: var(--mat-sys-on-error);
+  --mat-button-outlined-label-text-color: var(--mat-sys-error);
+  --mat-icon-button-icon-color: var(--mat-sys-error);
+}
+
+/* Highlights the current item in a mat-menu (menus render in an overlay, outside component styles). */
+.mat-mdc-menu-item.selected {
+  background: var(--mat-sys-secondary-container);
+}
+
+/* Section headings inside a mat-menu (e.g. Theme / Language in the settings menu). */
+.menu-heading {
+  padding: 12px 16px 4px;
+  font: var(--mat-sys-label-medium);
+  color: var(--mat-sys-on-surface-variant);
+}

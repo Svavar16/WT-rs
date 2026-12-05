@@ -1,0 +1,15 @@
+export const authText = {
+  loginTitle: $localize`:Login; page title@@auth.login-title:Log in`,
+  registerTitle: $localize`:Register; page title@@auth.register-title:Create an account`,
+  email: $localize`:Login and register; email field label@@auth.email:Email`,
+  password: $localize`:Login and register; password field label@@auth.password:Password`,
+  required: $localize`:Login and register; required field error@@auth.required:Required`,
+  invalidEmail: $localize`:Register; invalid email error@@auth.invalid-email:Enter a valid email address`,
+  passwordTooShort: $localize`:Register; password length error@@auth.password-too-short:Use at least 8 characters`,
+  loginSubmit: $localize`:Login; submit button@@auth.login-submit:Log in`,
+  registerSubmit: $localize`:Register; submit button@@auth.register-submit:Create account`,
+  toRegister: $localize`:Login; link to the register page@@auth.to-register:No account yet? Register`,
+  toLogin: $localize`:Register; link to the login page@@auth.to-login:Already have an account? Log in`,
+  loginFailed: $localize`:Login; error when the credentials are wrong@@auth.login-failed:Invalid email or password`,
+  registerFailed: $localize`:Register; generic error when registration fails@@auth.register-failed:Could not create the account`,
+};

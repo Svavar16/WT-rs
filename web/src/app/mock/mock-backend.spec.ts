@@ -1,0 +1,196 @@
+import { TestBed } from '@angular/core/testing';
+import {
+  HttpClient,
+  HttpErrorResponse,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { User } from '../users/user.model';
+import { Weight } from '../weights/weight.model';
+import { DEMO_EMAIL, DEMO_PASSWORD, MOCK_LATENCY_MS, mockBackendInterceptor } from './mock-backend';
+
+describe('mockBackendInterceptor', () => {
+  let http: HttpClient;
+
+  const get = <T>(url: string) => firstValueFrom(http.get<T>(url));
+  const post = <T>(url: string, body: unknown) => firstValueFrom(http.post<T>(url, body));
+  const put = <T>(url: string, body: unknown) => firstValueFrom(http.put<T>(url, body));
+  const del = (url: string) => firstValueFrom(http.delete(url));
+  const status = (promise: Promise<unknown>) =>
+    promise.then(
+      () => 'ok',
+      (err: unknown) => (err instanceof HttpErrorResponse ? err.status : 'not http'),
+    );
+  const loginDemo = () =>
+    post<User>('/api/v1/auth/login', { email: DEMO_EMAIL, password: DEMO_PASSWORD });
+
+  function boot(): void {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([mockBackendInterceptor])),
+        { provide: MOCK_LATENCY_MS, useValue: 0 },
+      ],
+    });
+    http = TestBed.inject(HttpClient);
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    boot();
+  });
+
+  it('answers the health check', async () => {
+    expect(await firstValueFrom(http.get('/api/v1/health', { responseType: 'text' }))).toBe('ok');
+  });
+
+  it('starts signed in as the demo user, so the app opens straight on the dashboard', async () => {
+    expect((await get<User>('/api/v1/users/me')).email).toBe(DEMO_EMAIL);
+  });
+
+  it('rejects session-only routes once signed out', async () => {
+    await post('/api/v1/auth/logout', null);
+    expect(await status(get('/api/v1/users/me'))).toBe(401);
+    expect(await status(get('/api/v1/weights'))).toBe(401);
+  });
+
+  it('logs in the seeded demo user, who has a complete profile and weigh-ins', async () => {
+    const user = await loginDemo();
+    expect(user.email).toBe(DEMO_EMAIL);
+    expect(user.height).not.toBeNull();
+    expect(await get<User>('/api/v1/users/me')).toEqual(user);
+
+    const weights = await get<Weight[]>('/api/v1/weights');
+    expect(weights.length).toBeGreaterThan(5);
+    expect(Date.parse(weights[0].created)).toBeGreaterThan(Date.parse(weights[1].created));
+  });
+
+  it('rejects a wrong password with 401 and the contract message', async () => {
+    const err = await post('/api/v1/auth/login', { email: DEMO_EMAIL, password: 'nope' }).catch(
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(HttpErrorResponse);
+    expect((err as HttpErrorResponse).status).toBe(401);
+    expect((err as HttpErrorResponse).error).toEqual({ error: 'invalid email or password' });
+  });
+
+  it('registers a new user with an empty profile and logs them in', async () => {
+    const user = await post<User>('/api/v1/auth/register', {
+      email: 'new@b.is',
+      password: 'longenough',
+    });
+    expect(user).toMatchObject({
+      email: 'new@b.is',
+      height: null,
+      dateOfBirth: null,
+      male: null,
+      goalWeight: null,
+    });
+    expect(await get<Weight[]>('/api/v1/weights')).toEqual([]);
+  });
+
+  it('rejects a taken email (409) and a short password (400)', async () => {
+    await post('/api/v1/auth/register', { email: 'taken@b.is', password: 'longenough' });
+    expect(
+      await status(post('/api/v1/auth/register', { email: 'TAKEN@b.is', password: 'longenough' })),
+    ).toBe(409);
+    expect(
+      await status(post('/api/v1/auth/register', { email: 'x@b.is', password: 'short' })),
+    ).toBe(400);
+  });
+
+  it('logs out', async () => {
+    await loginDemo();
+    expect(await status(post('/api/v1/auth/logout', null))).toBe('ok');
+    expect(await status(get('/api/v1/users/me'))).toBe(401);
+  });
+
+  it('updates only the profile fields that were sent', async () => {
+    await post('/api/v1/auth/register', { email: 'new@b.is', password: 'longenough' });
+    const user = await put<User>('/api/v1/users/me', {
+      height: 1.8,
+      dateOfBirth: '1990-01-01',
+      male: false,
+    });
+    expect(user).toMatchObject({ email: 'new@b.is', height: 1.8, male: false, userName: null });
+    expect(user.age).toBeGreaterThan(30);
+  });
+
+  it('sets and clears the goal weight', async () => {
+    await loginDemo();
+    expect((await put<User>('/api/v1/users/me', { goalWeight: 80.5 })).goalWeight).toBe(80.5);
+    expect((await put<User>('/api/v1/users/me', { goalWeight: null })).goalWeight).toBeNull();
+  });
+
+  it('changes the password when the current one is right', async () => {
+    await loginDemo();
+    const change = (body: unknown) => status(put('/api/v1/users/me/password', body));
+    expect(await change({ currentPassword: 'wrong', newPassword: 'longenough' })).toBe(400);
+    expect(await change({ currentPassword: DEMO_PASSWORD, newPassword: 'short' })).toBe(400);
+    expect(await change({ currentPassword: DEMO_PASSWORD, newPassword: 'longenough' })).toBe('ok');
+
+    await post('/api/v1/auth/logout', null);
+    expect(await status(loginDemo())).toBe(401);
+    expect(
+      await status(post('/api/v1/auth/login', { email: DEMO_EMAIL, password: 'longenough' })),
+    ).toBe('ok');
+  });
+
+  it('deletes the account and its weigh-ins only with the right password', async () => {
+    await post('/api/v1/auth/register', { email: 'gone@b.is', password: 'longenough' });
+    await post('/api/v1/weights', { weight: 80, waistInCm: null });
+    const remove = (password: string) =>
+      status(firstValueFrom(http.delete('/api/v1/users/me', { body: { password } })));
+
+    expect(await remove('wrong')).toBe(400);
+    expect(await remove('longenough')).toBe('ok');
+    expect(await status(get('/api/v1/users/me'))).toBe(401);
+    expect(
+      await status(post('/api/v1/auth/login', { email: 'gone@b.is', password: 'longenough' })),
+    ).toBe(401);
+  });
+
+  it('creates, updates and deletes weigh-ins, computing BMI from the profile', async () => {
+    await post('/api/v1/auth/register', { email: 'new@b.is', password: 'longenough' });
+    await put('/api/v1/users/me', { height: 2, dateOfBirth: '1990-01-01', male: true });
+
+    const created = await post<Weight>('/api/v1/weights', { weight: 80, waistInCm: null });
+    expect(created.bmi).toBe(20);
+    expect(created.fatPercentage).not.toBeNull();
+
+    const updated = await put<Weight>(`/api/v1/weights/${created.id}`, {
+      weight: 100,
+      waistInCm: 90,
+    });
+    expect(updated).toMatchObject({
+      id: created.id,
+      weight: 100,
+      waistInCm: 90,
+      bmi: 25,
+      created: created.created,
+    });
+
+    await del(`/api/v1/weights/${created.id}`);
+    expect(await get<Weight[]>('/api/v1/weights')).toEqual([]);
+    expect(await status(del(`/api/v1/weights/${created.id}`))).toBe(404);
+  });
+
+  it('rejects an invalid weight with 400', async () => {
+    await loginDemo();
+    expect(await status(post('/api/v1/weights', { weight: -1, waistInCm: null }))).toBe(400);
+  });
+
+  it('keeps its data across reloads', async () => {
+    await loginDemo();
+    const created = await post<Weight>('/api/v1/weights', { weight: 77, waistInCm: null });
+    boot();
+    const weights = await get<Weight[]>('/api/v1/weights');
+    expect(weights.some((w) => w.id === created.id)).toBe(true);
+  });
+
+  it('404s unknown API routes', async () => {
+    await post('/api/v1/auth/logout', null);
+    expect(await status(get('/api/v1/nope'))).toBe(404);
+  });
+});

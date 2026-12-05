@@ -1,0 +1,180 @@
+import { formatDate, formatNumber } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  LOCALE_ID,
+  effect,
+  inject,
+  input,
+  viewChild,
+} from '@angular/core';
+import {
+  Chart,
+  ChartOptions,
+  Legend,
+  LineController,
+  LineElement,
+  LinearScale,
+  PointElement,
+  Tooltip,
+} from 'chart.js';
+import { ColorSchemeService } from '../../shared/color-scheme.service';
+
+Chart.register(LineController, LineElement, PointElement, LinearScale, Tooltip, Legend);
+
+/** A Material 3 colour role; the chart reads its `--mat-sys-<role>` value from the theme. */
+export type ThemeColor = 'primary' | 'secondary' | 'tertiary' | 'outline';
+
+/** One line on the chart. `data[i]` is the value at `times[i]`; `null` is a gap the line bridges. */
+export interface ChartSeries {
+  label: string;
+  data: (number | null)[];
+  color: ThemeColor;
+  /** A dashed line without points, for reference values such as a goal. */
+  dashed: boolean;
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * A line chart over time, coloured from the Material theme and recoloured when dark mode toggles.
+ * Points are spaced by real time. `times` (epoch ms) and every series' `data` must be the same length.
+ */
+@Component({
+  selector: 'app-weight-chart',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<div class="chart-box"><canvas #canvas></canvas></div>`,
+  styles: `
+    .chart-box {
+      position: relative;
+      height: 280px;
+    }
+  `,
+})
+export class WeightChart {
+  public readonly times = input.required<number[]>();
+  public readonly series = input.required<ChartSeries[]>();
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly colorScheme = inject(ColorSchemeService);
+  private readonly locale = inject(LOCALE_ID);
+  private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
+  private chart: Chart<'line', { x: number; y: number | null }[]> | null = null;
+
+  public constructor() {
+    effect(() => {
+      // Reading dark() makes this effect re-run, and so re-read the theme colours, when the scheme flips.
+      this.colorScheme.dark();
+      this.render(this.canvas().nativeElement, this.times(), this.series());
+    });
+    inject(DestroyRef).onDestroy(() => this.chart?.destroy());
+  }
+
+  private render(canvas: HTMLCanvasElement, times: number[], series: ChartSeries[]): void {
+    const datasets = series.map((s) => {
+      const color = this.themeColor(s.color);
+      return {
+        label: s.label,
+        data: times.map((x, i) => ({ x, y: s.data[i] ?? null })),
+        borderColor: color,
+        backgroundColor: color,
+        spanGaps: true,
+        borderDash: s.dashed ? [6, 4] : [],
+        pointRadius: s.dashed ? 0 : 3,
+        // Monotone curves never overshoot past a data point, unlike a plain tension spline.
+        cubicInterpolationMode: 'monotone' as const,
+      };
+    });
+
+    if (this.chart) {
+      this.chart.data.datasets = datasets;
+      this.chart.options = this.themedOptions(times);
+      this.chart.update();
+      return;
+    }
+    this.chart = new Chart(canvas, {
+      type: 'line',
+      data: { datasets },
+      options: this.themedOptions(times),
+    });
+  }
+
+  private themedOptions(times: number[]): ChartOptions<'line'> {
+    const text = this.themeColor('on-surface');
+    const mutedText = this.themeColor('on-surface-variant');
+    const grid = this.themeColor('outline-variant');
+    const family = getComputedStyle(this.host.nativeElement)
+      .getPropertyValue('--mat-sys-body-medium-font')
+      .trim();
+    const font = family ? { family } : {};
+    const axis = { grid: { color: grid }, border: { color: grid } };
+
+    // Long periods label months ("Sep 26"), short ones days ("4 Sep"); phones get fewer, flat ticks.
+    const first = times.length ? Math.min(...times) : 0;
+    const last = times.length ? Math.max(...times) : 0;
+    const span = last - first;
+    const tickFormat = span > 150 * DAY_MS ? 'MMM yy' : 'd MMM';
+    const narrow = this.host.nativeElement.clientWidth < 500;
+
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'nearest', axis: 'x', intersect: false },
+      color: text,
+      font,
+      scales: {
+        x: {
+          ...axis,
+          type: 'linear',
+          // Stop at the first and last weigh-in instead of rounding out to a "nice" (possibly future) date.
+          min: first,
+          max: last,
+          ticks: {
+            color: mutedText,
+            font,
+            maxRotation: 0,
+            maxTicksLimit: narrow ? 4 : 8,
+            callback: (value) => formatDate(Number(value), tickFormat, this.locale),
+          },
+        },
+        y: {
+          ...axis,
+          grace: '5%',
+          ticks: {
+            color: mutedText,
+            font,
+            callback: (value) => formatNumber(Number(value), this.locale, '1.0-1'),
+          },
+        },
+      },
+      plugins: {
+        legend: { labels: { color: text, font, usePointStyle: true } },
+        tooltip: {
+          backgroundColor: this.themeColor('inverse-surface'),
+          titleColor: this.themeColor('inverse-on-surface'),
+          bodyColor: this.themeColor('inverse-on-surface'),
+          titleFont: font,
+          bodyFont: font,
+          usePointStyle: true,
+          callbacks: {
+            title: (items) =>
+              items.length ? formatDate(items[0].parsed.x ?? 0, 'mediumDate', this.locale) : '',
+          },
+        },
+      },
+    };
+  }
+
+  /** Resolves `--mat-sys-<role>` to an `rgb()` string; a probe element also resolves `light-dark()` and nested vars. */
+  private themeColor(role: string): string {
+    const probe = this.host.nativeElement.ownerDocument.createElement('span');
+    probe.style.display = 'none';
+    probe.style.color = `var(--mat-sys-${role})`;
+    this.host.nativeElement.appendChild(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  }
+}

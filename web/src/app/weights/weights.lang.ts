@@ -1,0 +1,66 @@
+export const weightsText = {
+  dashboardTitle: $localize`:Dashboard; page title@@weights.dashboard-title:Overview`,
+  greeting: (name: string) =>
+    $localize`:Dashboard; greeting with the user's name@@weights.greeting:Hi, ${name}:name:`,
+  noRecords: $localize`:Dashboard; shown when the user has no weigh-ins@@weights.no-records:You haven't recorded any weights yet. Add one to see your progress.`,
+  addFirst: $localize`:Dashboard; button to add the first weigh-in@@weights.add-first:Add your first weight`,
+  chartWeight: $localize`:Chart; weight series label@@weights.chart-weight:Weight (kg)`,
+  chartBmi: $localize`:Chart; BMI series label@@weights.chart-bmi:BMI`,
+  chartFat: $localize`:Chart; fat percentage series label@@weights.chart-fat:Fat %`,
+  rangeLabel: $localize`:Dashboard; label of the chart period selector@@weights.range-label:Chart period`,
+  ranges: {
+    '1m': $localize`:Dashboard; chart period, one month@@weights.range-1m:1M`,
+    '3m': $localize`:Dashboard; chart period, three months@@weights.range-3m:3M`,
+    '1y': $localize`:Dashboard; chart period, one year@@weights.range-1y:1Y`,
+    all: $localize`:Dashboard; chart period, everything@@weights.range-all:All`,
+  },
+  rangeEmpty: $localize`:Dashboard; no weigh-ins in the chosen chart period@@weights.range-empty:No weigh-ins in this period.`,
+  chartGoal: $localize`:Chart; goal weight reference line label@@weights.chart-goal:Goal`,
+  goalTitle: $localize`:Dashboard; goal card title@@weights.goal-title:Goal`,
+  goalTarget: (kg: string) =>
+    $localize`:Dashboard; the goal weight@@weights.goal-target:${kg}:kg: kg`,
+  goalRemaining: (kg: string, percent: string) =>
+    $localize`:Dashboard; progress towards the goal@@weights.goal-remaining:${kg}:kg: kg to go (${percent}:percent:% there)`,
+  goalReached: $localize`:Dashboard; the goal has been reached@@weights.goal-reached:Goal reached. Well done!`,
+  latestTitle: $localize`:Dashboard; latest weigh-in card title@@weights.latest-title:Latest weigh-in`,
+  changeTitle: $localize`:Dashboard; change since the previous weigh-in title@@weights.change-title:Since your previous weigh-in`,
+  gained: (kg: string) =>
+    $localize`:Dashboard; weight went up@@weights.gained:You gained ${kg}:kg: kg`,
+  lost: (kg: string) => $localize`:Dashboard; weight went down@@weights.lost:You lost ${kg}:kg: kg`,
+  unchanged: $localize`:Dashboard; weight did not change@@weights.unchanged:Your weight is unchanged`,
+  bmiUp: (points: string) =>
+    $localize`:Dashboard; BMI went up@@weights.bmi-up:Your BMI went up by ${points}:points: points`,
+  bmiDown: (points: string) =>
+    $localize`:Dashboard; BMI went down@@weights.bmi-down:Your BMI went down by ${points}:points: points`,
+  idealTitle: $localize`:Dashboard; ideal weight card title@@weights.ideal-title:For your height`,
+  idealWeight: (kg: string) =>
+    $localize`:Dashboard; weight at BMI 22@@weights.ideal-weight:A BMI of 22 is ${kg}:kg: kg`,
+  bmi: (value: string) => $localize`:Dashboard; current BMI@@weights.bmi:BMI ${value}:value:`,
+  fat: (value: string) =>
+    $localize`:Dashboard; current fat percentage@@weights.fat:Fat ${value}:value:%`,
+  waist: (cm: number) => $localize`:Weights; waist measurement@@weights.waist:Waist ${cm}:cm: cm`,
+  kg: (kg: string) => $localize`:Weights; weight in kilograms@@weights.kg:${kg}:kg: kg`,
+  listTitle: $localize`:Weight list; page title@@weights.list-title:My weigh-ins`,
+  listEmpty: $localize`:Weight list; no weigh-ins@@weights.list-empty:No weigh-ins found`,
+  edit: $localize`:Weight list; edit button label@@weights.edit:Edit weigh-in`,
+  delete: $localize`:Weight list; delete button label@@weights.delete:Delete weigh-in`,
+  deleteTitle: $localize`:Weight list; delete confirmation title@@weights.delete-title:Delete weigh-in?`,
+  deleteMessage: (kg: number, date: string) =>
+    $localize`:Weight list; delete confirmation text@@weights.delete-message:Delete ${kg}:kg: kg from ${date}:date:? This can't be undone.`,
+  deleteConfirm: $localize`:Weight list; confirm delete button@@weights.delete-confirm:Delete`,
+  deleted: $localize`:Weight list; snackbar after deleting@@weights.deleted:Weigh-in deleted`,
+  deleteFailed: $localize`:Weight list; error when deleting fails@@weights.delete-failed:Could not delete the weigh-in`,
+  loadFailed: $localize`:Weights; error when loading fails@@weights.load-failed:Could not load your weights`,
+  newTitle: $localize`:Weight form; title when adding@@weights.new-title:Add weight`,
+  editTitle: $localize`:Weight form; title when editing@@weights.edit-title:Edit weight`,
+  weightLabel: $localize`:Weight form; weight field label@@weights.weight-label:Weight (kg)`,
+  waistLabel: $localize`:Weight form; waist field label@@weights.waist-label:Waist (cm, optional)`,
+  required: $localize`:Weight form; required field error@@weights.required:Required`,
+  invalidNumber: $localize`:Weight form; not-a-number error@@weights.invalid-number:Must be a number`,
+  weightRange: $localize`:Weight form; weight out of range error@@weights.weight-range:Must be between 20 and 500 kg`,
+  waistRange: $localize`:Weight form; waist out of range error@@weights.waist-range:Must be between 30 and 300 cm`,
+  save: $localize`:Weight form; save button@@weights.save:Save`,
+  cancel: $localize`:Weight form; cancel button@@weights.cancel:Cancel`,
+  saved: $localize`:Weight form; snackbar after saving@@weights.saved:Weight saved`,
+  saveFailed: $localize`:Weight form; error when saving fails@@weights.save-failed:Could not save the weight`,
+};

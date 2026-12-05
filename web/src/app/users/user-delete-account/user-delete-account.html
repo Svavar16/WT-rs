@@ -1,0 +1,27 @@
+<mat-card appearance="outlined" class="form-card danger">
+  <mat-card-header>
+    <mat-card-title>{{ text.deleteTitle }}</mat-card-title>
+  </mat-card-header>
+  <form [formGroup]="form" (ngSubmit)="remove()">
+    <mat-card-content class="stack">
+      <p>{{ text.deleteText }}</p>
+      <mat-form-field>
+        <mat-label>{{ text.deletePassword }}</mat-label>
+        <input
+          matInput
+          type="password"
+          formControlName="password"
+          autocomplete="current-password"
+        />
+        @if (form.controls.password.hasError('required')) {
+          <mat-error>{{ text.required }}</mat-error>
+        }
+      </mat-form-field>
+    </mat-card-content>
+    <mat-card-actions align="end">
+      <button matButton="outlined" class="warn" type="submit" [disabled]="deleting()">
+        {{ text.deleteButton }}
+      </button>
+    </mat-card-actions>
+  </form>
+</mat-card>

@@ -1,0 +1,87 @@
+<mat-toolbar>
+  <a class="brand" routerLink="/">{{ text.appName }}</a>
+  <span class="spacer"></span>
+  <nav class="links">
+    <!-- Wide screens: page links inline. Phones: they move into the menu below. -->
+    <span class="wide-only">
+      @if (loggedIn()) {
+        <a matButton routerLink="/list" routerLinkActive="active">{{ text.navList }}</a>
+        <a matButton routerLink="/profile" routerLinkActive="active">{{ profileLabel() }}</a>
+        <button matButton type="button" data-action="logout" (click)="logout()">
+          {{ text.navLogout }}
+        </button>
+      } @else {
+        <a matButton routerLink="/login" routerLinkActive="active">{{ text.navLogin }}</a>
+        <a matButton routerLink="/register" routerLinkActive="active">{{ text.navRegister }}</a>
+      }
+    </span>
+    <button
+      matIconButton
+      type="button"
+      data-action="nav-menu"
+      [matMenuTriggerFor]="navMenu"
+      [attr.aria-label]="text.navMenu"
+    >
+      <mat-icon>menu</mat-icon>
+    </button>
+  </nav>
+</mat-toolbar>
+
+<!-- One menu for everything: page links (phones only), then colour scheme and language. -->
+<mat-menu #navMenu="matMenu" xPosition="before">
+  <div class="narrow-only-menu">
+    @if (loggedIn()) {
+      <a mat-menu-item routerLink="/list" routerLinkActive="selected">
+        <mat-icon>list</mat-icon>
+        <span>{{ text.navList }}</span>
+      </a>
+      <a mat-menu-item routerLink="/profile" routerLinkActive="selected">
+        <mat-icon>person</mat-icon>
+        <span>{{ profileLabel() }}</span>
+      </a>
+      <button mat-menu-item type="button" data-action="logout" (click)="logout()">
+        <mat-icon>logout</mat-icon>
+        <span>{{ text.navLogout }}</span>
+      </button>
+    } @else {
+      <a mat-menu-item routerLink="/login" routerLinkActive="selected">
+        <mat-icon>login</mat-icon>
+        <span>{{ text.navLogin }}</span>
+      </a>
+      <a mat-menu-item routerLink="/register" routerLinkActive="selected">
+        <mat-icon>person_add</mat-icon>
+        <span>{{ text.navRegister }}</span>
+      </a>
+    }
+    <mat-divider />
+  </div>
+
+  <div class="menu-heading" role="presentation">{{ text.colorScheme }}</div>
+  @for (option of schemeOptions; track option.value) {
+    <button
+      mat-menu-item
+      type="button"
+      [class.selected]="scheme() === option.value"
+      [attr.aria-current]="scheme() === option.value"
+      (click)="setScheme(option.value)"
+    >
+      <mat-icon>{{ option.icon }}</mat-icon>
+      <span>{{ option.label }}</span>
+    </button>
+  }
+
+  <div class="menu-heading" role="presentation">{{ text.language }}</div>
+  @for (option of languages; track option.value) {
+    <button
+      mat-menu-item
+      type="button"
+      [class.selected]="language === option.value"
+      [attr.aria-current]="language === option.value"
+      [attr.lang]="option.value"
+      (click)="setLanguage(option.value)"
+    >
+      <mat-icon>translate</mat-icon>
+      <span>{{ option.label }}</span>
+    </button>
+  }
+</mat-menu>

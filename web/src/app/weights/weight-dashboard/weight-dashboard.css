@@ -1,0 +1,30 @@
+.dashboard {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 16px;
+}
+.charts,
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.big {
+  font-size: 2rem;
+  margin: 8px 0;
+}
+@media (max-width: 900px) {
+  .dashboard {
+    grid-template-columns: 1fr;
+  }
+}
+.range {
+  align-self: flex-start;
+}
+.empty-range {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+.goal mat-progress-bar {
+  margin: 8px 0;
+}

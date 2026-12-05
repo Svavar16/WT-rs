@@ -1,0 +1,10 @@
+.row-actions {
+  display: flex;
+  gap: 4px;
+}
+mat-list-item {
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+mat-list-item:last-child {
+  border-bottom: none;
+}

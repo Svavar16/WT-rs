@@ -1,0 +1,35 @@
+@use '@angular/material' as mat;
+
+// Same palettes as the old prebuilt azure-blue theme. `color-scheme: light dark`
+// makes every --mat-sys-* colour a light-dark() pair that follows the OS setting.
+html {
+  color-scheme: light dark;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$azure-palette,
+        tertiary: mat.$blue-palette,
+      ),
+      typography: Roboto,
+      density: 0,
+    )
+  );
+
+  // Dark mode: dark grey instead of the default near-black. Light values are the
+  // theme's own; the surface steps keep their order so cards and menus still layer.
+  @include mat.theme-overrides(
+    (
+      background: light-dark(#faf9fd, #2a2b2e),
+      surface: light-dark(#faf9fd, #2a2b2e),
+      surface-dim: light-dark(#dbd9dd, #2a2b2e),
+      surface-bright: light-dark(#faf9fd, #505154),
+      surface-container-lowest: light-dark(#ffffff, #242528),
+      surface-container-low: light-dark(#f4f3f6, #303134),
+      surface-container: light-dark(#efedf0, #343538),
+      surface-container-high: light-dark(#e9e7eb, #3c3d40),
+      surface-container-highest: light-dark(#e3e2e6, #46474a),
+      surface-variant: light-dark(#e0e2ec, #4a4c53),
+      outline-variant: light-dark(#c4c6d0, #5c5f66),
+    )
+  );
+}

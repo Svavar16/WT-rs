@@ -1,0 +1,73 @@
+<div class="narrow">
+  <h1>{{ text.profileTitle }}</h1>
+  @if (incomplete()) {
+    <mat-card appearance="outlined" class="notice">
+      <mat-card-header
+        ><mat-card-title>{{ text.completeTitle }}</mat-card-title></mat-card-header
+      >
+      <mat-card-content
+        ><p>{{ text.completeHint }}</p></mat-card-content
+      >
+    </mat-card>
+  }
+  <mat-card appearance="outlined" class="form-card">
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <mat-card-content class="stack">
+        <mat-form-field>
+          <mat-label>{{ text.height }}</mat-label>
+          <input matInput formControlName="height" inputmode="decimal" autocomplete="off" />
+          <mat-hint>{{ text.heightHint }}</mat-hint>
+          @if (form.controls.height.hasError('required')) {
+            <mat-error>{{ text.required }}</mat-error>
+          } @else if (form.controls.height.hasError('decimal')) {
+            <mat-error>{{ text.invalidNumber }}</mat-error>
+          } @else if (form.controls.height.hasError('range')) {
+            <mat-error>{{ text.heightRange }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ text.dateOfBirth }}</mat-label>
+          <input matInput type="date" formControlName="dateOfBirth" autocomplete="bday" />
+          @if (form.controls.dateOfBirth.hasError('required')) {
+            <mat-error>{{ text.required }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ text.sex }}</mat-label>
+          <mat-select formControlName="male">
+            <mat-option [value]="true">{{ text.male }}</mat-option>
+            <mat-option [value]="false">{{ text.female }}</mat-option>
+          </mat-select>
+          @if (form.controls.male.hasError('required')) {
+            <mat-error>{{ text.required }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ text.goalWeight }}</mat-label>
+          <input matInput formControlName="goalWeight" inputmode="decimal" autocomplete="off" />
+          <mat-hint>{{ text.goalWeightHint }}</mat-hint>
+          @if (form.controls.goalWeight.hasError('decimal')) {
+            <mat-error>{{ text.invalidNumber }}</mat-error>
+          } @else if (form.controls.goalWeight.hasError('range')) {
+            <mat-error>{{ text.goalWeightRange }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ text.userName }}</mat-label>
+          <input matInput formControlName="userName" autocomplete="username" />
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ text.phoneNumber }}</mat-label>
+          <input matInput type="tel" formControlName="phoneNumber" autocomplete="tel" />
+        </mat-form-field>
+      </mat-card-content>
+      <mat-card-actions align="end">
+        <button matButton="filled" type="submit" [disabled]="saving()">{{ text.save }}</button>
+      </mat-card-actions>
+    </form>
+  </mat-card>
+  @if (!incomplete()) {
+    <app-user-password-form />
+    <app-user-delete-account />
+  }
+</div>

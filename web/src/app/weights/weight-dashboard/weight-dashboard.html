@@ -1,0 +1,101 @@
+<h1>{{ greeting() }}</h1>
+@if (!loaded()) {
+  <mat-spinner diameter="40" />
+} @else {
+  @if (latest(); as latest) {
+    <div class="dashboard">
+      <div class="charts">
+        <mat-button-toggle-group
+          class="range"
+          hideSingleSelectionIndicator
+          [attr.aria-label]="text.rangeLabel"
+          [value]="range()"
+          (change)="range.set($event.value)"
+        >
+          @for (option of ranges; track option.value) {
+            <mat-button-toggle
+              [value]="option.value"
+              [attr.data-action]="'range-' + option.value"
+              >{{ option.label }}</mat-button-toggle
+            >
+          }
+        </mat-button-toggle-group>
+        @if (times().length === 0) {
+          <p class="empty-range">{{ text.rangeEmpty }}</p>
+        }
+        <mat-card appearance="outlined">
+          <mat-card-content>
+            <app-weight-chart [times]="times()" [series]="weightSeries()" />
+          </mat-card-content>
+        </mat-card>
+        <mat-card appearance="outlined">
+          <mat-card-content>
+            <app-weight-chart [times]="times()" [series]="bodySeries()" />
+          </mat-card-content>
+        </mat-card>
+      </div>
+      <div class="summary">
+        <mat-card appearance="outlined">
+          <mat-card-header
+            ><mat-card-title>{{ text.latestTitle }}</mat-card-title></mat-card-header
+          >
+          <mat-card-content>
+            <p class="big">{{ text.kg((latest.weight | number: '1.0-1') ?? '') }}</p>
+            @if (latest.bmi !== null) {
+              <p>{{ text.bmi((latest.bmi | number: '1.0-1') ?? '') }}</p>
+            }
+            @if (latest.fatPercentage !== null) {
+              <p>{{ text.fat((latest.fatPercentage | number: '1.0-1') ?? '') }}</p>
+            }
+            @if (latest.waistInCm !== null) {
+              <p>{{ text.waist(latest.waistInCm) }}</p>
+            }
+          </mat-card-content>
+        </mat-card>
+        @if (goal(); as goal) {
+          <mat-card appearance="outlined">
+            <mat-card-header
+              ><mat-card-title>{{ text.goalTitle }}</mat-card-title></mat-card-header
+            >
+            <mat-card-content class="goal">
+              <p class="big">{{ goalLines().target }}</p>
+              <mat-progress-bar
+                mode="determinate"
+                [value]="goal.percent"
+                [attr.aria-label]="text.goalTitle"
+              />
+              <p>{{ goalLines().status }}</p>
+            </mat-card-content>
+          </mat-card>
+        }
+        @if (changeLines().length > 0) {
+          <mat-card appearance="outlined">
+            <mat-card-header
+              ><mat-card-title>{{ text.changeTitle }}</mat-card-title></mat-card-header
+            >
+            <mat-card-content>
+              @for (line of changeLines(); track line) {
+                <p>{{ line }}</p>
+              }
+            </mat-card-content>
+          </mat-card>
+        }
+        @if (idealLine()) {
+          <mat-card appearance="outlined">
+            <mat-card-header
+              ><mat-card-title>{{ text.idealTitle }}</mat-card-title></mat-card-header
+            >
+            <mat-card-content
+              ><p>{{ idealLine() }}</p></mat-card-content
+            >
+          </mat-card>
+        }
+      </div>
+    </div>
+  } @else {
+    <section class="centered">
+      <p>{{ text.noRecords }}</p>
+      <button matButton="filled" (click)="addWeight()">{{ text.addFirst }}</button>
+    </section>
+  }
+}

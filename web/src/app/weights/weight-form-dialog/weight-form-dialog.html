@@ -1,0 +1,29 @@
+<h2 mat-dialog-title>{{ title }}</h2>
+<form [formGroup]="form" (ngSubmit)="save()">
+  <mat-dialog-content class="stack">
+    <mat-form-field>
+      <mat-label>{{ text.weightLabel }}</mat-label>
+      <input matInput formControlName="weight" inputmode="decimal" autocomplete="off" />
+      @if (form.controls.weight.hasError('required')) {
+        <mat-error>{{ text.required }}</mat-error>
+      } @else if (form.controls.weight.hasError('decimal')) {
+        <mat-error>{{ text.invalidNumber }}</mat-error>
+      } @else if (form.controls.weight.hasError('range')) {
+        <mat-error>{{ text.weightRange }}</mat-error>
+      }
+    </mat-form-field>
+    <mat-form-field>
+      <mat-label>{{ text.waistLabel }}</mat-label>
+      <input matInput formControlName="waistInCm" inputmode="decimal" autocomplete="off" />
+      @if (form.controls.waistInCm.hasError('decimal')) {
+        <mat-error>{{ text.invalidNumber }}</mat-error>
+      } @else if (form.controls.waistInCm.hasError('range')) {
+        <mat-error>{{ text.waistRange }}</mat-error>
+      }
+    </mat-form-field>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button matButton type="button" mat-dialog-close>{{ text.cancel }}</button>
+    <button matButton="filled" type="submit" [disabled]="saving()">{{ text.save }}</button>
+  </mat-dialog-actions>
+</form>

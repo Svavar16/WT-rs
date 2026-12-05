@@ -1,0 +1,36 @@
+<mat-card appearance="outlined" class="auth-card">
+  <mat-card-header
+    ><mat-card-title>{{ text.registerTitle }}</mat-card-title></mat-card-header
+  >
+  <form [formGroup]="form" (ngSubmit)="submit()">
+    <mat-card-content class="stack">
+      <mat-form-field>
+        <mat-label>{{ text.email }}</mat-label>
+        <input matInput type="email" formControlName="email" autocomplete="email" />
+        @if (form.controls.email.hasError('required')) {
+          <mat-error>{{ text.required }}</mat-error>
+        } @else if (form.controls.email.hasError('email')) {
+          <mat-error>{{ text.invalidEmail }}</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ text.password }}</mat-label>
+        <input matInput type="password" formControlName="password" autocomplete="new-password" />
+        @if (form.controls.password.hasError('required')) {
+          <mat-error>{{ text.required }}</mat-error>
+        } @else if (form.controls.password.hasError('minlength')) {
+          <mat-error>{{ text.passwordTooShort }}</mat-error>
+        }
+      </mat-form-field>
+      @if (errorMessage()) {
+        <p class="form-error" role="alert">{{ errorMessage() }}</p>
+      }
+    </mat-card-content>
+    <mat-card-actions class="auth-actions">
+      <button matButton="filled" type="submit" [disabled]="submitting()">
+        {{ text.registerSubmit }}
+      </button>
+      <a matButton routerLink="/login">{{ text.toLogin }}</a>
+    </mat-card-actions>
+  </form>
+</mat-card>

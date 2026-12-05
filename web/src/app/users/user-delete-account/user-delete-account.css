@@ -1,0 +1,6 @@
+.danger {
+  border-color: var(--mat-sys-error);
+}
+p {
+  margin: 0;
+}
