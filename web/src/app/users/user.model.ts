@@ -11,7 +11,8 @@ export interface User {
   age: number | null;
 }
 
-/** Body of `PUT /api/v1/users/me`; omitted fields are left unchanged. */
-export type UserUpdate = Partial<
-  Pick<User, 'userName' | 'phoneNumber' | 'height' | 'dateOfBirth' | 'male' | 'goalWeight'>
+/** Body of `PUT /api/v1/users/me`. It replaces the whole profile: a null field is cleared. */
+export type UserUpdate = Pick<
+  User,
+  'userName' | 'phoneNumber' | 'height' | 'dateOfBirth' | 'male' | 'goalWeight'
 >;

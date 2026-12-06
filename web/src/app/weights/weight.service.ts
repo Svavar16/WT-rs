@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, map, tap } from 'rxjs';
+import { Observable, defer, map, tap } from 'rxjs';
 import { Weight, WeightInput } from './weight.model';
 import { newestFirst } from './weight-stats';
 
@@ -10,17 +10,26 @@ export class WeightService {
   private readonly http = inject(HttpClient);
   private readonly items = signal<Weight[]>([]);
   private readonly isLoaded = signal(false);
+  private readonly hasLoadFailed = signal(false);
 
   public readonly weights = this.items.asReadonly();
   /** False until the first successful load, so pages can tell "loading" from "empty". */
   public readonly loaded = this.isLoaded.asReadonly();
+  /** True after the latest load failed, so pages can offer a retry instead of spinning. */
+  public readonly loadFailed = this.hasLoadFailed.asReadonly();
 
   public load(): Observable<Weight[]> {
-    return this.http.get<Weight[]>('/api/v1/weights').pipe(
+    return defer(() => {
+      this.hasLoadFailed.set(false);
+      return this.http.get<Weight[]>('/api/v1/weights');
+    }).pipe(
       map(newestFirst),
-      tap((weights) => {
-        this.items.set(weights);
-        this.isLoaded.set(true);
+      tap({
+        next: (weights) => {
+          this.items.set(weights);
+          this.isLoaded.set(true);
+        },
+        error: () => this.hasLoadFailed.set(true),
       }),
     );
   }

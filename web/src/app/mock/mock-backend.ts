@@ -133,17 +133,21 @@ function login(state: MockState, body: unknown): Reply {
   return ok(toUser(account));
 }
 
+// PUT replaces the whole profile, like the server: a missing or null field is cleared.
 function updateMe(account: Account, body: unknown): Reply {
   const patch = isRecord(body) ? body : {};
-  const user = account.user;
-  if ('userName' in patch) user.userName = stringOrNull(patch['userName']);
-  if ('phoneNumber' in patch) user.phoneNumber = stringOrNull(patch['phoneNumber']);
-  if ('dateOfBirth' in patch) user.dateOfBirth = stringOrNull(patch['dateOfBirth']);
-  if ('height' in patch) user.height = typeof patch['height'] === 'number' ? patch['height'] : null;
-  if ('male' in patch) user.male = typeof patch['male'] === 'boolean' ? patch['male'] : null;
-  if ('goalWeight' in patch) {
-    user.goalWeight = typeof patch['goalWeight'] === 'number' ? patch['goalWeight'] : null;
+  const number = (value: unknown) => (typeof value === 'number' ? value : null);
+  const height = number(patch['height']);
+  if (height !== null && (height < 0.5 || height > 2.5)) {
+    return error(400, 'height must be in metres, between 0.5 and 2.5');
   }
+  const user = account.user;
+  user.userName = stringOrNull(patch['userName']);
+  user.phoneNumber = stringOrNull(patch['phoneNumber']);
+  user.dateOfBirth = stringOrNull(patch['dateOfBirth']);
+  user.height = height;
+  user.male = typeof patch['male'] === 'boolean' ? patch['male'] : null;
+  user.goalWeight = number(patch['goalWeight']);
   return ok(toUser(account));
 }
 

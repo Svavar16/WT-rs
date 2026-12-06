@@ -49,6 +49,21 @@ describe('WeightService', () => {
     expect(service.loaded()).toBe(true);
   });
 
+  it('marks a failed load, and clears that when it loads again', async () => {
+    const failed = firstValueFrom(service.load());
+    http
+      .expectOne('/api/v1/weights')
+      .flush({ error: 'boom' }, { status: 500, statusText: 'Server Error' });
+    await expect(failed).rejects.toBeTruthy();
+    expect(service.loadFailed()).toBe(true);
+
+    const retry = firstValueFrom(service.load());
+    expect(service.loadFailed()).toBe(false);
+    http.expectOne('/api/v1/weights').flush([older]);
+    await retry;
+    expect(service.loaded()).toBe(true);
+  });
+
   it('adds a created weight in date order', async () => {
     await loadWith([older]);
     const result = firstValueFrom(service.create({ weight: 89, waistInCm: 95 }));

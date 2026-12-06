@@ -114,6 +114,7 @@
     "weights.deleted": "Weigh-in deleted",
     "weights.delete-failed": "Could not delete the weigh-in",
     "weights.load-failed": "Could not load your weights",
+    "weights.retry": "Try again",
     "weights.new-title": "Add weight",
     "weights.edit-title": "Edit weight",
     "weights.weight-label": "Weight (kg)",

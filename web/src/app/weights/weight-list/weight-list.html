@@ -1,5 +1,8 @@
 <h1>{{ text.listTitle }}</h1>
-@if (!loaded()) {
+@if (loadFailed()) {
+  <p>{{ text.loadFailed }}</p>
+  <button matButton="outlined" data-action="retry-load" (click)="load()">{{ text.retry }}</button>
+} @else if (!loaded()) {
   <mat-spinner diameter="40" />
 } @else {
   <mat-card appearance="outlined">

@@ -118,6 +118,96 @@ mod tests {
         assert_eq!(body_string(response).await, "ok");
     }
 
+    // ---- Users tests ------------------------------------------------------------
+
+    // A router whose database already has the dev user (id 1), as the users
+    // endpoints expect until auth exists.
+    async fn app_with_dev_user() -> axum::Router {
+        let pool = test_pool().await;
+        sqlx::query(
+            "INSERT INTO users (id, email, password_hash) VALUES (1, 'dev@example.com', 'x')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        build_router(pool)
+    }
+
+    // Send a PUT with a JSON body. `.clone()` because `oneshot` consumes the router.
+    async fn put_json(app: &axum::Router, path: &str, json: &str) -> Response {
+        app.clone()
+            .oneshot(
+                Request::put(path)
+                    .header("content-type", "application/json")
+                    .body(Body::from(json.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+    }
+
+    async fn body_json(response: Response) -> serde_json::Value {
+        serde_json::from_str(&body_string(response).await).unwrap()
+    }
+
+    #[tokio::test]
+    async fn get_me_returns_the_user() {
+        let app = app_with_dev_user().await;
+        let response = app
+            .oneshot(
+                Request::get("/api/v1/users/me")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(body_json(response).await["email"], "dev@example.com");
+    }
+
+    #[tokio::test]
+    async fn get_me_without_the_user_is_404() {
+        let response = get("/api/v1/users/me").await;
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn update_me_saves_the_profile_and_computes_age() {
+        let app = app_with_dev_user().await;
+        let response = put_json(
+            &app,
+            "/api/v1/users/me",
+            r#"{"height": 1.87, "dateOfBirth": "2000-01-01", "male": true}"#,
+        )
+        .await;
+
+        assert_eq!(response.status(), StatusCode::OK);
+        let user = body_json(response).await;
+        assert_eq!(user["height"], 1.87);
+        assert_eq!(user["male"], true);
+        assert!(user["age"].as_i64().unwrap() >= 26);
+    }
+
+    #[tokio::test]
+    async fn update_me_clears_a_field_sent_as_null() {
+        let app = app_with_dev_user().await;
+        put_json(&app, "/api/v1/users/me", r#"{"phoneNumber": "555"}"#).await;
+        let response = put_json(&app, "/api/v1/users/me", r#"{"phoneNumber": null}"#).await;
+
+        assert_eq!(
+            body_json(response).await["phoneNumber"],
+            serde_json::Value::Null
+        );
+    }
+
+    #[tokio::test]
+    async fn update_me_rejects_height_in_centimetres() {
+        let app = app_with_dev_user().await;
+        let response = put_json(&app, "/api/v1/users/me", r#"{"height": 187}"#).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    }
+
     // ---- Database tests ----------------------------------------------------------
 
     #[tokio::test]

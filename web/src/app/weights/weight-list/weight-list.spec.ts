@@ -1,6 +1,11 @@
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { of } from 'rxjs';
 import { ConfirmService } from '../../shared/confirm.service';
 import { WeightList } from './weight-list';
@@ -19,7 +24,9 @@ describe('WeightList', () => {
   let http: HttpTestingController;
   const confirm = vi.fn();
 
-  async function render(): Promise<HTMLElement> {
+  async function render(
+    respond: (req: TestRequest) => void = (req) => req.flush([weight]),
+  ): Promise<HTMLElement> {
     TestBed.configureTestingModule({
       imports: [WeightList],
       providers: [
@@ -30,10 +37,13 @@ describe('WeightList', () => {
     });
     http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(WeightList);
-    http.expectOne('/api/v1/weights').flush([weight]);
+    respond(http.expectOne('/api/v1/weights'));
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
   }
+
+  const failLoad = (req: TestRequest) =>
+    req.flush({ error: 'boom' }, { status: 500, statusText: 'Server Error' });
 
   function clickDelete(el: HTMLElement): void {
     el.querySelector<HTMLButtonElement>('button.warn')?.click();
@@ -43,6 +53,15 @@ describe('WeightList', () => {
 
   it('lists the weigh-ins', async () => {
     const el = await render();
+    expect(el.textContent).toContain('85 kg');
+  });
+
+  it('shows a retry button instead of a spinner when loading fails, and retries', async () => {
+    const el = await render(failLoad);
+    expect(el.querySelector('mat-spinner')).toBeNull();
+    el.querySelector<HTMLButtonElement>('[data-action="retry-load"]')?.click();
+    http.expectOne('/api/v1/weights').flush([weight]);
+    await TestBed.inject(ApplicationRef).whenStable();
     expect(el.textContent).toContain('85 kg');
   });
 

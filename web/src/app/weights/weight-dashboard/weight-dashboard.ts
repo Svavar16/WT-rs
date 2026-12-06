@@ -6,6 +6,7 @@ import {
   computed,
   inject,
   signal,
+  DestroyRef,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -43,11 +44,13 @@ export class WeightDashboard {
   private readonly weightService = inject(WeightService);
   private readonly auth = inject(AuthService);
   private readonly notify = inject(NotifyService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly dialog = inject(MatDialog);
   private readonly locale = inject(LOCALE_ID);
 
   protected readonly text = weightsText;
   protected readonly loaded = this.weightService.loaded;
+  protected readonly loadFailed = this.weightService.loadFailed;
   protected readonly weights = this.weightService.weights;
   protected readonly latest = computed(() => this.weights().at(0) ?? null);
 
@@ -133,9 +136,13 @@ export class WeightDashboard {
   });
 
   public constructor() {
+    this.load();
+  }
+
+  protected load(): void {
     this.weightService
       .load()
-      .pipe(takeUntilDestroyed())
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({ error: (err: unknown) => this.notify.error(err, weightsText.loadFailed) });
   }
 

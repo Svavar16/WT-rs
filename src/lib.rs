@@ -41,6 +41,7 @@ pub fn build_router(pool: SqlitePool) -> Router {
             "/api/v1",
             OpenApiRouter::new()
                 .merge(health::router())
+                .merge(users::router())
                 .merge(auth::router()),
         )
         .split_for_parts();

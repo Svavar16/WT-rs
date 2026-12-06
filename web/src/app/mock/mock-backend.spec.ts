@@ -106,7 +106,7 @@ describe('mockBackendInterceptor', () => {
     expect(await status(get('/api/v1/users/me'))).toBe(401);
   });
 
-  it('updates only the profile fields that were sent', async () => {
+  it('replaces the profile: fields left out are cleared', async () => {
     await post('/api/v1/auth/register', { email: 'new@b.is', password: 'longenough' });
     const user = await put<User>('/api/v1/users/me', {
       height: 1.8,
@@ -115,6 +115,13 @@ describe('mockBackendInterceptor', () => {
     });
     expect(user).toMatchObject({ email: 'new@b.is', height: 1.8, male: false, userName: null });
     expect(user.age).toBeGreaterThan(30);
+    const cleared = await put<User>('/api/v1/users/me', { height: 1.8 });
+    expect(cleared).toMatchObject({ height: 1.8, dateOfBirth: null, male: null });
+  });
+
+  it('rejects a height in centimetres (400)', async () => {
+    await loginDemo();
+    expect(await status(put('/api/v1/users/me', { height: 187 }))).toBe(400);
   });
 
   it('sets and clears the goal weight', async () => {

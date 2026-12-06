@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { UserUpdate } from './user.model';
 import { testUser } from './user.testing';
 import { UserService } from './user.service';
 
@@ -51,12 +52,20 @@ describe('UserService', () => {
   });
 
   it('PUTs the update and stores the returned user', async () => {
+    const update: UserUpdate = {
+      userName: testUser.userName,
+      phoneNumber: null,
+      height: 1.9,
+      dateOfBirth: testUser.dateOfBirth,
+      male: testUser.male,
+      goalWeight: null,
+    };
     const updated = { ...testUser, height: 1.9 };
 
-    const result = firstValueFrom(service.updateMe({ height: 1.9 }));
+    const result = firstValueFrom(service.updateMe(update));
     const req = http.expectOne('/api/v1/users/me');
     expect(req.request.method).toBe('PUT');
-    expect(req.request.body).toEqual({ height: 1.9 });
+    expect(req.request.body).toEqual(update);
     req.flush(updated);
     await result;
 

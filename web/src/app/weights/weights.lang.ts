@@ -51,6 +51,7 @@ export const weightsText = {
   deleted: $localize`:Weight list; snackbar after deleting@@weights.deleted:Weigh-in deleted`,
   deleteFailed: $localize`:Weight list; error when deleting fails@@weights.delete-failed:Could not delete the weigh-in`,
   loadFailed: $localize`:Weights; error when loading fails@@weights.load-failed:Could not load your weights`,
+  retry: $localize`:Weights; button that tries loading the weigh-ins again@@weights.retry:Try again`,
   newTitle: $localize`:Weight form; title when adding@@weights.new-title:Add weight`,
   editTitle: $localize`:Weight form; title when editing@@weights.edit-title:Edit weight`,
   weightLabel: $localize`:Weight form; weight field label@@weights.weight-label:Weight (kg)`,

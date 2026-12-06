@@ -114,6 +114,7 @@
     "weights.deleted": "Skráningu eytt",
     "weights.delete-failed": "Ekki tókst að eyða skráningunni",
     "weights.load-failed": "Ekki tókst að sækja skráningarnar",
+    "weights.retry": "Reyna aftur",
     "weights.new-title": "Skrá þyngd",
     "weights.edit-title": "Breyta þyngd",
     "weights.weight-label": "Þyngd (kg)",
