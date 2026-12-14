@@ -24,5 +24,5 @@ pub async fn connect(database_url: &str) -> SqlitePool {
         .await
         .expect("failed to run migrations");
 
-    return pool;
+    pool
 }

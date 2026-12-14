@@ -21,6 +21,7 @@ import {
   formatDecimalInput,
   parseDecimal,
 } from '../../shared/number';
+import { ReminderSettings } from '../../reminders/reminder-settings/reminder-settings';
 import { isProfileComplete } from '../profile-complete.guard';
 import { UserDeleteAccount } from '../user-delete-account/user-delete-account';
 import { UserPasswordForm } from '../user-password-form/user-password-form';
@@ -36,6 +37,7 @@ import { usersText } from '../users.lang';
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    ReminderSettings,
     UserPasswordForm,
     UserDeleteAccount,
   ],

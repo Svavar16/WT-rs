@@ -1,4 +1,4 @@
-.PHONY: install run run_web dev dev_mock screen_check pwa_assets pwa_screenshots api_types test test_rust test_web check fmt build_web build start clean_db
+.PHONY: install run run_web dev dev_mock screen_check pwa_assets pwa_screenshots api_types test test_rust test_web check fmt build_web build start docker_build docker_run clean_db
 
 # One-time setup: install the Angular dependencies
 install:
@@ -83,6 +83,13 @@ build: build_web
 # Run the production binary: serves both API and Angular on port 5171
 start: build
 	./target/release/weight_tracker
+
+# Alpine image with the one binary (see Dockerfile); data in the weight-data volume.
+docker_build:
+	docker build -t weight-tracker .
+
+docker_run:
+	docker run --rm -p 5171:5171 -v weight-data:/data weight-tracker
 
 # --- Database ------------------------------------------------------------------
 

@@ -126,6 +126,15 @@
     "weights.save": "Vista",
     "weights.cancel": "Hætta við",
     "weights.saved": "Þyngd vistuð",
-    "weights.save-failed": "Ekki tókst að vista þyngdina"
+    "weights.save-failed": "Ekki tókst að vista þyngdina",
+    "reminders.title": "Áminning á sunnudögum",
+    "reminders.description": "Tilkynning á sunnudagskvöldi ef þú hefur ekki skráð þyngd í vikunni.",
+    "reminders.toggle": "Minna mig á í þessu tæki",
+    "reminders.install-first": "Á iPhone þarftu fyrst að bæta appinu við heimaskjáinn og kveikja á þessu þar.",
+    "reminders.unsupported": "Tilkynningar eru ekki í boði hér. Notaðu uppsetta appið.",
+    "reminders.blocked": "Lokað er á tilkynningar fyrir appið. Leyfðu þær í stillingum símans.",
+    "reminders.enabled": "Kveikt á áminningu",
+    "reminders.disabled": "Slökkt á áminningu",
+    "reminders.failed": "Ekki tókst að breyta áminningunni"
   }
 }

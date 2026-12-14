@@ -3,7 +3,7 @@ use sqlx::SqlitePool;
 
 pub async fn find_by_id(pool: &SqlitePool, id: i64) -> Result<Option<UserRow>, sqlx::Error> {
     sqlx::query_as::<_, UserRow>(
-        "SELECT id, email, user_name, phone_number, height, date_of_birth, male
+        "SELECT id, email, user_name, phone_number, height, date_of_birth, male, goal_weight
         FROM users WHERE id = ?",
     )
     .bind(id)
@@ -23,16 +23,43 @@ pub async fn update(
             phone_number  = ?,
             height        = ?,
             date_of_birth = ?,
-            male          = ?
+            male          = ?,
+            goal_weight   = ?
         WHERE id = ?
-        RETURNING id, email, user_name, phone_number, height, date_of_birth, male",
+        RETURNING id, email, user_name, phone_number, height, date_of_birth, male, goal_weight",
     )
     .bind(&input.user_name)
     .bind(&input.phone_number)
     .bind(input.height)
     .bind(input.date_of_birth)
     .bind(input.male)
+    .bind(input.goal_weight)
     .bind(id)
     .fetch_optional(pool)
     .await
+}
+
+pub async fn find_password_hash(pool: &SqlitePool, id: i64) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar("SELECT password_hash FROM users WHERE id = ?")
+        .bind(id)
+        .fetch_optional(pool)
+        .await
+}
+
+pub async fn set_password_hash(pool: &SqlitePool, id: i64, hash: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE users SET password_hash = ? WHERE id = ?")
+        .bind(hash)
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Deletes the user; `ON DELETE CASCADE` removes their weights and sessions.
+pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM users WHERE id = ?")
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
 }

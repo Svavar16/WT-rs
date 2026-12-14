@@ -2,10 +2,16 @@ use sqlx::SqlitePool;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 mod handler;
-mod model;
+pub mod model;
 mod repository;
-mod service;
+pub mod service;
 
 pub fn router() -> OpenApiRouter<SqlitePool> {
-    OpenApiRouter::new().routes(routes!(handler::get_me, handler::update_me))
+    OpenApiRouter::new()
+        .routes(routes!(
+            handler::get_me,
+            handler::update_me,
+            handler::delete_me
+        ))
+        .routes(routes!(handler::change_password))
 }

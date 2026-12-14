@@ -196,6 +196,16 @@ describe('mockBackendInterceptor', () => {
     expect(weights.some((w) => w.id === created.id)).toBe(true);
   });
 
+  it('hands out the reminder key and accepts only https push subscriptions', async () => {
+    const { publicKey } = await get<{ publicKey: string }>('/api/v1/reminders/public-key');
+    expect(publicKey).toHaveLength(87);
+    const keys = { p256dh: 'pk', auth: 'au' };
+    const url = '/api/v1/reminders/subscriptions';
+    expect(await status(post(url, { endpoint: 'https://push.example.com/a', keys }))).toBe('ok');
+    expect(await status(post(url, { endpoint: 'http://push.example.com/a', keys }))).toBe(400);
+    expect(await status(post(url, { endpoint: 'https://push.example.com/a' }))).toBe(400);
+  });
+
   it('404s unknown API routes', async () => {
     await post('/api/v1/auth/logout', null);
     expect(await status(get('/api/v1/nope'))).toBe(404);
