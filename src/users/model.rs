@@ -12,6 +12,7 @@ pub struct UserRow {
     pub height: Option<f64>,
     pub date_of_birth: Option<NaiveDate>,
     pub male: Option<bool>,
+    pub goal_weight: Option<f64>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -24,6 +25,8 @@ pub struct User {
     pub height: Option<f64>,
     pub date_of_birth: Option<NaiveDate>,
     pub male: Option<bool>,
+    /// kg; null means no goal.
+    pub goal_weight: Option<f64>,
     pub age: Option<i32>,
 }
 
@@ -35,6 +38,21 @@ pub struct UpdateUserInput {
     pub height: Option<f64>,
     pub date_of_birth: Option<NaiveDate>,
     pub male: Option<bool>,
+    pub goal_weight: Option<f64>,
+}
+
+/// Body of `PUT /users/me/password`.
+#[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangePasswordInput {
+    pub current_password: String,
+    pub new_password: String,
+}
+
+/// Body of `DELETE /users/me`: the password, to confirm.
+#[derive(Deserialize, ToSchema)]
+pub struct DeleteAccountInput {
+    pub password: String,
 }
 
 impl From<UserRow> for User {
@@ -56,6 +74,7 @@ impl From<UserRow> for User {
             height: row.height,
             date_of_birth: row.date_of_birth,
             male: row.male,
+            goal_weight: row.goal_weight,
             age,
         }
     }

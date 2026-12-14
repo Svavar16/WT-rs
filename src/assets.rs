@@ -4,6 +4,8 @@ use axum::{
 };
 use rust_embed::Embed;
 
+use crate::error::AppError;
+
 // The embedded frontend, like Go's `//go:embed`.
 //
 // `#[derive(Embed)]` generates code that, in a release build, reads every file
@@ -24,6 +26,11 @@ struct Assets;
 // axum sees the parameter type and fills it in from the request.
 pub async fn static_file(uri: Uri) -> Response {
     let path = uri.path().trim_start_matches('/');
+
+    // An unknown API path is a JSON 404, not the Angular app: the client expects JSON there.
+    if path == "api" || path.starts_with("api/") {
+        return AppError::NotFound.into_response();
+    }
 
     // `match` is like a C# switch expression, but the compiler makes sure
     // every case is handled. `Assets::get` returns an `Option`: Some(file)
@@ -75,6 +82,14 @@ mod tests {
 
         assert_eq!(response.status(), StatusCode::OK);
         assert!(body_string(response).await.contains("color: red"));
+    }
+
+    #[tokio::test]
+    async fn unknown_api_paths_are_a_json_404() {
+        let response = get("/api/v1/nope").await;
+
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        assert!(body_string(response).await.contains("\"error\""));
     }
 
     #[tokio::test]

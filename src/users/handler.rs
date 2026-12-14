@@ -1,14 +1,15 @@
-use axum::{Json, extract::State};
+use axum::{Json, extract::State, http::StatusCode};
+use axum_extra::extract::CookieJar;
 use sqlx::SqlitePool;
 
 use super::{
-    model::{UpdateUserInput, User},
+    model::{ChangePasswordInput, DeleteAccountInput, UpdateUserInput, User},
     service,
 };
-use crate::error::AppError;
-
-// Until auth exists, every request is user 1. The CurrentUser extractor replaces this.
-const DEV_USER_ID: i64 = 1;
+use crate::{
+    auth::session::{CurrentUser, removal_cookie},
+    error::AppError,
+};
 
 #[utoipa::path(
     get,
@@ -16,11 +17,14 @@ const DEV_USER_ID: i64 = 1;
     tag = "users",
     responses(
         (status = 200, description = "The signed-in user", body = User),
-        (status = 404, description = "The user was not found"),
+        (status = 401, description = "Not signed in"),
     )
 )]
-pub async fn get_me(State(pool): State<SqlitePool>) -> Result<Json<User>, AppError> {
-    let user = service::get_me(&pool, DEV_USER_ID).await?;
+pub async fn get_me(
+    State(pool): State<SqlitePool>,
+    user: CurrentUser,
+) -> Result<Json<User>, AppError> {
+    let user = service::get_me(&pool, user.id).await?;
     Ok(Json(user))
 }
 
@@ -30,15 +34,57 @@ pub async fn get_me(State(pool): State<SqlitePool>) -> Result<Json<User>, AppErr
     tag = "users",
     request_body = UpdateUserInput,
     responses(
-        (status = 200, description = "The updated user", body = User),
+        (status = 200, description = "The updated user; null or missing fields are cleared", body = User),
         (status = 400, description = "A field is out of range"),
-        (status = 404, description = "The user was not found"),
+        (status = 401, description = "Not signed in"),
     )
 )]
 pub async fn update_me(
     State(pool): State<SqlitePool>,
+    user: CurrentUser,
     Json(input): Json<UpdateUserInput>,
 ) -> Result<Json<User>, AppError> {
-    let user = service::update_me(&pool, DEV_USER_ID, &input).await?;
+    let user = service::update_me(&pool, user.id, &input).await?;
     Ok(Json(user))
+}
+
+#[utoipa::path(
+    put,
+    path = "/users/me/password",
+    tag = "users",
+    request_body = ChangePasswordInput,
+    responses(
+        (status = 204, description = "Password changed"),
+        (status = 400, description = "Current password is wrong, or the new one is too short"),
+        (status = 401, description = "Not signed in"),
+    )
+)]
+pub async fn change_password(
+    State(pool): State<SqlitePool>,
+    user: CurrentUser,
+    Json(input): Json<ChangePasswordInput>,
+) -> Result<StatusCode, AppError> {
+    service::change_password(&pool, user.id, input).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(
+    delete,
+    path = "/users/me",
+    tag = "users",
+    request_body = DeleteAccountInput,
+    responses(
+        (status = 204, description = "Account, weigh-ins and sessions deleted; signed out"),
+        (status = 400, description = "Password is wrong"),
+        (status = 401, description = "Not signed in"),
+    )
+)]
+pub async fn delete_me(
+    State(pool): State<SqlitePool>,
+    user: CurrentUser,
+    jar: CookieJar,
+    Json(input): Json<DeleteAccountInput>,
+) -> Result<(StatusCode, CookieJar), AppError> {
+    service::delete_account(&pool, user.id, input).await?;
+    Ok((StatusCode::NO_CONTENT, jar.remove(removal_cookie())))
 }

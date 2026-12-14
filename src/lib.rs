@@ -3,9 +3,11 @@ pub mod auth;
 pub mod db;
 pub mod error;
 pub mod health;
+pub mod reminders;
 pub mod users;
+pub mod weights;
 
-use axum::{Json, Router, routing::get};
+use axum::{Json, Router, middleware, routing::get};
 use sqlx::SqlitePool;
 use tower_http::trace::TraceLayer;
 use utoipa::OpenApi;
@@ -41,8 +43,15 @@ pub fn build_router(pool: SqlitePool) -> Router {
             "/api/v1",
             OpenApiRouter::new()
                 .merge(health::router())
+                .merge(auth::router())
                 .merge(users::router())
-                .merge(auth::router()),
+                .merge(weights::router())
+                .merge(reminders::router())
+                // Reads the session cookie on every API request (see auth/session.rs).
+                .layer(middleware::from_fn_with_state(
+                    pool.clone(),
+                    auth::session::session_middleware,
+                )),
         )
         .split_for_parts();
     let spec = openapi.clone();

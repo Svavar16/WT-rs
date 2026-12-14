@@ -88,6 +88,11 @@ function protectedHandler(
   if (path === '/users/me' && method === 'PUT') return (a) => updateMe(a, body);
   if (path === '/users/me' && method === 'DELETE') return (a) => deleteAccount(state, a, body);
   if (path === '/users/me/password' && method === 'PUT') return (a) => changePassword(a, body);
+  if (path === '/reminders/public-key' && method === 'GET')
+    return () => ok({ publicKey: MOCK_VAPID_KEY });
+  if (path === '/reminders/subscriptions' && method === 'POST') return () => subscribe(body);
+  if (path === '/reminders/subscriptions' && method === 'DELETE')
+    return () => ({ status: 204, body: null });
   if (path === '/weights' && method === 'GET') return (a) => ok(newestFirst(a.weights));
   if (path === '/weights' && method === 'POST') return (a) => createWeight(state, a, body);
 
@@ -98,6 +103,22 @@ function protectedHandler(
     if (method === 'DELETE') return (a) => deleteWeight(a, id);
   }
   return null;
+}
+
+// A valid P-256 public key, so a real browser could subscribe with it (nothing is ever sent).
+const MOCK_VAPID_KEY =
+  'BLn9b-VR0ca83knDNZ32dCHGyjJp-1riX9ZTN40MqV8K_LpQmLqxC_DoHvqvFXO_nGdAB4W9dogZb_sM-uV4JbY';
+
+/** Like the server: only https push endpoints with both keys. Nothing is stored. */
+function subscribe(body: unknown): Reply {
+  const sub = (body ?? {}) as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
+  if (typeof sub.endpoint !== 'string' || !sub.endpoint.startsWith('https://')) {
+    return error(400, 'endpoint must be an https URL');
+  }
+  if (typeof sub.keys?.p256dh !== 'string' || typeof sub.keys.auth !== 'string') {
+    return error(400, 'Invalid subscription keys');
+  }
+  return { status: 204, body: null };
 }
 
 function register(state: MockState, body: unknown): Reply {

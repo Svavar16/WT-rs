@@ -21,6 +21,7 @@ import {
   Tooltip,
 } from 'chart.js';
 import { ColorSchemeService } from '../../shared/color-scheme.service';
+import { timeAxisBounds } from '../weight-range';
 
 Chart.register(LineController, LineElement, PointElement, LinearScale, Tooltip, Legend);
 
@@ -73,11 +74,21 @@ export class WeightChart {
   }
 
   private render(canvas: HTMLCanvasElement, times: number[], series: ChartSeries[]): void {
+    const bounds = timeAxisBounds(times);
     const datasets = series.map((s) => {
       const color = this.themeColor(s.color);
+      const points = times.map((x, i) => ({ x, y: s.data[i] ?? null }));
+      // A reference line through a single point has no length: stretch it across the axis.
+      const data =
+        s.dashed && points.length === 1
+          ? [
+              { x: bounds.min, y: points[0].y },
+              { x: bounds.max, y: points[0].y },
+            ]
+          : points;
       return {
         label: s.label,
-        data: times.map((x, i) => ({ x, y: s.data[i] ?? null })),
+        data,
         borderColor: color,
         backgroundColor: color,
         spanGaps: true,
@@ -112,8 +123,7 @@ export class WeightChart {
     const axis = { grid: { color: grid }, border: { color: grid } };
 
     // Long periods label months ("Sep 26"), short ones days ("4 Sep"); phones get fewer, flat ticks.
-    const first = times.length ? Math.min(...times) : 0;
-    const last = times.length ? Math.max(...times) : 0;
+    const { min: first, max: last } = timeAxisBounds(times);
     const span = last - first;
     const tickFormat = span > 150 * DAY_MS ? 'MMM yy' : 'd MMM';
     const narrow = this.host.nativeElement.clientWidth < 500;

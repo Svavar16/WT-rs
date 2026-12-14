@@ -1,5 +1,5 @@
 import { Weight } from './weight.model';
-import { CHART_RANGES, inRange } from './weight-range';
+import { CHART_RANGES, inRange, timeAxisBounds } from './weight-range';
 
 const now = new Date('2026-11-27T12:00:00Z');
 const daysAgo = (days: number): Weight => ({
@@ -25,5 +25,21 @@ describe('inRange', () => {
 
   it('includes a weigh-in exactly on the boundary', () => {
     expect(inRange([daysAgo(30)], '1m', now)).toHaveLength(1);
+  });
+});
+
+describe('timeAxisBounds', () => {
+  const day = 86_400_000;
+
+  it('runs from the first to the last time', () => {
+    expect(timeAxisBounds([3 * day, 1 * day, 2 * day])).toEqual({ min: 1 * day, max: 3 * day });
+  });
+
+  it('widens a single time by a day each side, so the point has room to show', () => {
+    expect(timeAxisBounds([5 * day])).toEqual({ min: 4 * day, max: 6 * day });
+  });
+
+  it('gives an empty chart a day around zero instead of NaN', () => {
+    expect(timeAxisBounds([])).toEqual({ min: -day, max: day });
   });
 });
