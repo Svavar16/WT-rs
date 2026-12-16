@@ -6,6 +6,7 @@ import {
   withInterceptors,
 } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
+import { Routine } from '../routines/routine.model';
 import { User } from '../users/user.model';
 import { Weight } from '../weights/weight.model';
 import { DEMO_EMAIL, DEMO_PASSWORD, MOCK_LATENCY_MS, mockBackendInterceptor } from './mock-backend';
@@ -204,6 +205,43 @@ describe('mockBackendInterceptor', () => {
     expect(await status(post(url, { endpoint: 'https://push.example.com/a', keys }))).toBe('ok');
     expect(await status(post(url, { endpoint: 'http://push.example.com/a', keys }))).toBe(400);
     expect(await status(post(url, { endpoint: 'https://push.example.com/a' }))).toBe(400);
+  });
+
+  it('has a routine for the demo user and allows one new routine every 90 days', async () => {
+    const demo = await get<{ routine: { weeks: number } | null; nextGenerationAt: string | null }>(
+      '/api/v1/routines/current',
+    );
+    expect(demo.routine?.weeks).toBe(13);
+    expect(demo.nextGenerationAt).not.toBeNull();
+    const input = {
+      goal: 'strength',
+      experience: 'beginner',
+      daysPerWeek: 4,
+      sessionMinutes: 60,
+      equipment: 'gym',
+      notes: null,
+      language: 'en',
+    };
+    expect(await status(post('/api/v1/routines', input))).toBe(429);
+
+    await post('/api/v1/auth/register', { email: 'new@b.is', password: 'longenough' });
+    expect(await status(post('/api/v1/routines', { ...input, daysPerWeek: 9 }))).toBe(400);
+    const routine = await post<{ plan: { weeks: { days: unknown[] }[] } }>(
+      '/api/v1/routines',
+      input,
+    );
+    expect(routine.plan.weeks[0].days).toHaveLength(4);
+    expect(await status(post('/api/v1/routines', input))).toBe(429);
+  });
+
+  it('changes a starting weight of the routine', async () => {
+    const { routine } = await get<{ routine: Routine }>('/api/v1/routines/current');
+    const url = `/api/v1/routines/${routine.id}/starting-weight`;
+    const changed = await put<Routine>(url, { week: 0, day: 0, exercise: 0, weightKg: 42.5 });
+    expect(changed.plan.weeks[0].days[0].exercises[0].weightKg).toBe(42.5);
+    expect(await status(put(url, { week: 0, day: 0, exercise: 0, weightKg: 0 }))).toBe(400);
+    expect(await status(put(url, { week: 5, day: 0, exercise: 0, weightKg: 40 }))).toBe(400);
+    expect(await status(put('/api/v1/routines/999/starting-weight', { weightKg: 40 }))).toBe(404);
   });
 
   it('404s unknown API routes', async () => {

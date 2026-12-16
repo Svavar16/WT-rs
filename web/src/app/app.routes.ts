@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from './auth/auth.guards';
 import { authText } from './auth/auth.lang';
 import { sharedText } from './shared/shared.lang';
+import { routinesText } from './routines/routines.lang';
 import { profileCompleteGuard } from './users/profile-complete.guard';
 import { usersText } from './users/users.lang';
 import { weightsText } from './weights/weights.lang';
@@ -20,6 +21,12 @@ export const routes: Routes = [
     title: weightsText.listTitle,
     canActivate: [authGuard, profileCompleteGuard],
     loadComponent: () => import('./weights/weight-list/weight-list').then((m) => m.WeightList),
+  },
+  {
+    path: 'routine',
+    title: routinesText.title,
+    canActivate: [authGuard, profileCompleteGuard],
+    loadComponent: () => import('./routines/routine-page/routine-page').then((m) => m.RoutinePage),
   },
   {
     path: 'profile',

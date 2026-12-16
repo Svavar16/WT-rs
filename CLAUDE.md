@@ -59,6 +59,15 @@ The user writes the Rust backend to learn Rust; Claude builds the frontend.
   user has no weigh-in since Monday, at most once a week. The VAPID key is
   generated on first use and kept in `app_secrets`; changing it breaks every
   subscription. `VAPID_SUBJECT` env var: contact URL for the push services.
+- **Routines** (`src/routines/`): Gemini (`gemini.rs`, env `GEMINI_API_KEY`,
+  `GEMINI_MODEL`) writes a two-week template with a weekly multiplier per
+  exercise; the frontend (`routine-progression.ts`) grows it over 13 weeks. One
+  routine per user per 90 days; a failed call doesn't count. Gemini never gets
+  email, name, phone or date of birth (notes are scrubbed), and `sanitize`
+  clamps whatever it returns. `PUT /routines/{id}/starting-weight` changes one
+  exercise's week 1 weight (by template week/day/exercise index) without
+  touching the 90 days. The client is an `Extension`; tests use
+  `build_router_with` and a fake Gemini server.
 - **Tests:** API flows live in `tests/api.rs` (a `Client` that keeps the cookie);
   unit tests next to the code.
 

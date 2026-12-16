@@ -1,0 +1,145 @@
+<div class="narrow">
+  <h1>{{ text.title }}</h1>
+  @if (loadFailed()) {
+    <p>{{ text.loadFailed }}</p>
+    <button matButton="outlined" data-action="retry-load" (click)="load()">{{ text.retry }}</button>
+  } @else if (!loaded()) {
+    <mat-spinner diameter="40" />
+  } @else {
+    @if (!available()) {
+      <mat-card appearance="outlined" class="notice">
+        <mat-card-content
+          ><p>{{ text.unavailable }}</p></mat-card-content
+        >
+      </mat-card>
+    }
+
+    @if (routine(); as routine) {
+      <section class="routine">
+        <h2>{{ routine.plan.title }}</h2>
+        <p class="summary">{{ routine.plan.summary }}</p>
+        <div class="week-nav">
+          <button
+            matIconButton
+            type="button"
+            data-action="previous-week"
+            [attr.aria-label]="text.previousWeek"
+            [disabled]="week() <= 1"
+            (click)="moveWeek(-1)"
+          >
+            <mat-icon>chevron_left</mat-icon>
+          </button>
+          <div class="week-label">
+            <span>{{ text.week(week(), routine.weeks) }}</span>
+            @if (week() === todayWeek()) {
+              <span class="this-week">{{ text.thisWeek }}</span>
+            }
+          </div>
+          <button
+            matIconButton
+            type="button"
+            data-action="next-week"
+            [attr.aria-label]="text.nextWeek"
+            [disabled]="week() >= routine.weeks"
+            (click)="moveWeek(1)"
+          >
+            <mat-icon>chevron_right</mat-icon>
+          </button>
+        </div>
+        @for (day of days(); track $index; let dayIndex = $index) {
+          <mat-card appearance="outlined">
+            <mat-card-header>
+              <mat-card-title>{{ day.name }}</mat-card-title>
+            </mat-card-header>
+            <mat-card-content>
+              <ul class="exercises">
+                @for (exercise of day.exercises; track $index; let exerciseIndex = $index) {
+                  <li>
+                    <div class="exercise-row">
+                      <div class="exercise-text">
+                        <span class="name">{{ exercise.name }}</span>
+                        <span class="detail">{{ describe(exercise) }}</span>
+                        @if (exercise.notes) {
+                          <span class="note">{{ exercise.notes }}</span>
+                        }
+                      </div>
+                      @if (exercise.weightKg !== null && !isEditing(dayIndex, exerciseIndex)) {
+                        <button
+                          matIconButton
+                          type="button"
+                          data-action="edit-weight"
+                          [attr.aria-label]="text.editWeight"
+                          (click)="editWeight(dayIndex, exerciseIndex)"
+                        >
+                          <mat-icon>edit</mat-icon>
+                        </button>
+                      }
+                    </div>
+                    @if (isEditing(dayIndex, exerciseIndex)) {
+                      <form class="weight-form" [formGroup]="weightForm" (ngSubmit)="saveWeight()">
+                        <mat-form-field>
+                          <mat-label>{{ text.startingWeight }}</mat-label>
+                          <input
+                            matInput
+                            type="number"
+                            inputmode="decimal"
+                            step="0.5"
+                            min="0.5"
+                            max="500"
+                            name="startingWeight"
+                            formControlName="weightKg"
+                          />
+                          <mat-hint>{{ text.startingWeightHint }}</mat-hint>
+                          <mat-error>{{ text.startingWeightInvalid }}</mat-error>
+                        </mat-form-field>
+                        <div class="weight-actions">
+                          <button
+                            matButton
+                            type="button"
+                            data-action="cancel-weight"
+                            (click)="editing.set(null)"
+                          >
+                            {{ text.cancel }}
+                          </button>
+                          <button
+                            matButton="filled"
+                            type="submit"
+                            data-action="save-weight"
+                            [disabled]="savingWeight()"
+                          >
+                            {{ text.save }}
+                          </button>
+                        </div>
+                      </form>
+                    }
+                  </li>
+                }
+              </ul>
+            </mat-card-content>
+          </mat-card>
+        }
+      </section>
+    } @else if (available()) {
+      <p>{{ text.intro }}</p>
+    }
+
+    @if (generating()) {
+      <div class="generating">
+        <mat-spinner diameter="32" />
+        <p>{{ text.generating }}</p>
+      </div>
+    } @else if (nextOn()) {
+      <p class="next-on">{{ nextOn() }}</p>
+    } @else if (formVisible()) {
+      <app-routine-form
+        [cancellable]="routine() !== null"
+        (submitted)="generate($event)"
+        (cancelled)="showForm.set(false)"
+      />
+    } @else if (available()) {
+      <button matButton="outlined" data-action="new-routine" (click)="showForm.set(true)">
+        {{ text.newRoutine }}
+      </button>
+    }
+  }
+</div>

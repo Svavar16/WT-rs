@@ -6,6 +6,7 @@
     <span class="wide-only">
       @if (loggedIn()) {
         <a matButton routerLink="/list" routerLinkActive="active">{{ text.navList }}</a>
+        <a matButton routerLink="/routine" routerLinkActive="active">{{ routineText.navLink }}</a>
         <a matButton routerLink="/profile" routerLinkActive="active">{{ profileLabel() }}</a>
         <button matButton type="button" data-action="logout" (click)="logout()">
           {{ text.navLogout }}
@@ -34,6 +35,10 @@
       <a mat-menu-item routerLink="/list" routerLinkActive="selected">
         <mat-icon>list</mat-icon>
         <span>{{ text.navList }}</span>
+      </a>
+      <a mat-menu-item routerLink="/routine" routerLinkActive="selected">
+        <mat-icon>fitness_center</mat-icon>
+        <span>{{ routineText.navLink }}</span>
       </a>
       <a mat-menu-item routerLink="/profile" routerLinkActive="selected">
         <mat-icon>person</mat-icon>

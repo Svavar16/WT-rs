@@ -8,13 +8,14 @@ import {
 import { InjectionToken, inject } from '@angular/core';
 import { Observable, delay, mergeMap, of, throwError, timer } from 'rxjs';
 import { User } from '../users/user.model';
+import { Plan, Routine, RoutineInput, StartingWeightInput } from '../routines/routine.model';
 import { Weight, WeightInput } from '../weights/weight.model';
 
 /**
  * An in-browser fake of the Rust API, for working on the frontend without the server.
  * Only `ng serve --configuration mock` includes it. It follows the agreed contract,
  * so it doubles as a reference for the real endpoints. Data lives in localStorage
- * under `wt.mock-backend.v4`; delete that key to start over.
+ * under `wt.mock-backend.v5`; delete that key to start over.
  */
 
 /** Seeded account with a complete profile and about 14 months of weekly weigh-ins. The mock starts signed in as it. */
@@ -28,13 +29,15 @@ export const MOCK_LATENCY_MS = new InjectionToken<number>('MOCK_LATENCY_MS', {
 });
 
 // Bump the suffix when the seed changes, so stale browser data is ignored.
-const STORAGE_KEY = 'wt.mock-backend.v4';
+const STORAGE_KEY = 'wt.mock-backend.v5';
 const API = '/api/v1';
 
 interface Account {
   user: Omit<User, 'age'>;
   password: string;
   weights: Weight[];
+  /** The latest generated routine. */
+  routine: Routine | null;
 }
 
 interface MockState {
@@ -93,8 +96,15 @@ function protectedHandler(
   if (path === '/reminders/subscriptions' && method === 'POST') return () => subscribe(body);
   if (path === '/reminders/subscriptions' && method === 'DELETE')
     return () => ({ status: 204, body: null });
+  if (path === '/routines/current' && method === 'GET') return (a) => ok(currentRoutine(a));
+  if (path === '/routines' && method === 'POST') return (a) => generateRoutine(state, a, body);
   if (path === '/weights' && method === 'GET') return (a) => ok(newestFirst(a.weights));
   if (path === '/weights' && method === 'POST') return (a) => createWeight(state, a, body);
+
+  const startingWeight = /^\/routines\/(\d+)\/starting-weight$/.exec(path);
+  if (startingWeight && method === 'PUT') {
+    return (a) => setStartingWeight(a, Number(startingWeight[1]), body);
+  }
 
   const match = /^\/weights\/(\d+)$/.exec(path);
   if (match) {
@@ -121,6 +131,132 @@ function subscribe(body: unknown): Reply {
   return { status: 204, body: null };
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Like the server: one routine every 90 days, repeated over 13 weeks. */
+const ROUTINE_DAYS_BETWEEN = 90;
+
+function currentRoutine(account: Account): unknown {
+  const routine = account.routine;
+  const next = routine ? new Date(routine.created).getTime() + ROUTINE_DAYS_BETWEEN * DAY_MS : 0;
+  return {
+    routine,
+    nextGenerationAt: next > Date.now() ? new Date(next).toISOString() : null,
+    available: true,
+  };
+}
+
+/** Instead of asking Gemini, builds a fixed plan with the requested number of days. */
+function generateRoutine(state: MockState, account: Account, body: unknown): Reply {
+  const input = body as RoutineInput;
+  if (!(input.daysPerWeek >= 2 && input.daysPerWeek <= 6)) {
+    return error(400, 'daysPerWeek must be 2 to 6');
+  }
+  const { nextGenerationAt } = currentRoutine(account) as { nextGenerationAt: string | null };
+  if (nextGenerationAt) {
+    return error(429, `You can generate a new routine on ${nextGenerationAt.slice(0, 10)}`);
+  }
+  account.routine = {
+    id: state.nextId++,
+    created: new Date().toISOString(),
+    weeks: 13,
+    input,
+    plan: mockPlan(input.daysPerWeek),
+  };
+  return { status: 201, body: account.routine };
+}
+
+/** Like the server: one exercise's starting weight, by its place in the two-week template. */
+function setStartingWeight(account: Account, id: number, body: unknown): Reply {
+  const routine = account.routine;
+  if (!routine || routine.id !== id) return error(404, 'NotFound');
+  const input = body as StartingWeightInput;
+  if (!(Number.isFinite(input.weightKg) && input.weightKg > 0 && input.weightKg <= 500)) {
+    return error(400, 'weightKg must be above 0 and at most 500');
+  }
+  const exercise = routine.plan.weeks[input.week]?.days[input.day]?.exercises[input.exercise];
+  if (!exercise) return error(400, 'No such exercise in this routine');
+  exercise.weightKg = Math.round(input.weightKg * 100) / 100;
+  return ok(routine);
+}
+
+function mockPlan(daysPerWeek: number): Plan {
+  const day = (n: number) => ({
+    name: `Day ${n}: ${n % 2 ? 'Lower body' : 'Upper body'}`,
+    exercises: [
+      n % 2
+        ? {
+            name: 'Back squat',
+            sets: 3,
+            reps: 8,
+            seconds: null,
+            weightKg: 60,
+            restSeconds: 120,
+            progression: 'weight' as const,
+            weeklyMultiplier: 1.02,
+            notes: 'Keep your chest up',
+          }
+        : {
+            name: 'Bench press',
+            sets: 3,
+            reps: 8,
+            seconds: null,
+            weightKg: 50,
+            restSeconds: 120,
+            progression: 'weight' as const,
+            weeklyMultiplier: 1.02,
+            notes: null,
+          },
+      {
+        name: 'Push-ups',
+        sets: 3,
+        reps: 10,
+        seconds: null,
+        weightKg: null,
+        restSeconds: 60,
+        progression: 'reps' as const,
+        weeklyMultiplier: 1.04,
+        notes: null,
+      },
+      {
+        name: 'Plank',
+        sets: 3,
+        reps: null,
+        seconds: 30,
+        weightKg: null,
+        restSeconds: 45,
+        progression: 'seconds' as const,
+        weeklyMultiplier: 1.05,
+        notes: null,
+      },
+    ],
+  });
+  const week = { days: Array.from({ length: daysPerWeek }, (_, i) => day(i + 1)) };
+  return {
+    title: 'Strength foundations',
+    summary: `A ${daysPerWeek}-day plan alternating lower and upper body, adding a little each week.`,
+    weeks: [week, week],
+  };
+}
+
+/** The demo account's routine: made three weeks ago, so the next is weeks away. */
+function seedRoutine(): Routine {
+  return {
+    id: 1000,
+    created: new Date(Date.now() - 20 * DAY_MS).toISOString(),
+    weeks: 13,
+    input: {
+      goal: 'strength',
+      experience: 'intermediate',
+      daysPerWeek: 3,
+      sessionMinutes: 60,
+      equipment: 'gym',
+      notes: null,
+      language: 'en',
+    },
+    plan: mockPlan(3),
+  };
+}
+
 function register(state: MockState, body: unknown): Reply {
   const { email, password } = credentials(body);
   if (!email.includes('@')) return error(400, 'Invalid email');
@@ -140,6 +276,7 @@ function register(state: MockState, body: unknown): Reply {
     },
     password,
     weights: [],
+    routine: null,
   };
   state.accounts.push(account);
   state.sessionUserId = account.user.id;
@@ -345,7 +482,7 @@ function seedState(): MockState {
     };
   });
   return {
-    accounts: [{ user, password: DEMO_PASSWORD, weights }],
+    accounts: [{ user, password: DEMO_PASSWORD, weights, routine: seedRoutine() }],
     // Start signed in so the app opens on the dashboard; Log out to see the auth pages.
     sessionUserId: user.id,
     nextId: weeks + 2,

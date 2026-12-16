@@ -1,0 +1,85 @@
+:host {
+  display: block;
+}
+.routine {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+h2,
+.summary {
+  margin: 0;
+}
+.summary,
+.next-on {
+  color: var(--mat-sys-on-surface-variant);
+}
+.week-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.week-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font: var(--mat-sys-title-medium);
+}
+.this-week {
+  color: var(--mat-sys-primary);
+  font: var(--mat-sys-label-medium);
+}
+.exercises {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.exercises li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.exercise-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.exercise-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.weight-form {
+  display: flex;
+  flex-direction: column;
+}
+.weight-form mat-form-field {
+  width: 100%;
+}
+.weight-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+.name {
+  font: var(--mat-sys-title-small);
+}
+.detail {
+  font: var(--mat-sys-body-medium);
+}
+.note {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+.generating {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
