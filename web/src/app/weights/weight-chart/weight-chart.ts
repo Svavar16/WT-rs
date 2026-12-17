@@ -28,6 +28,12 @@ Chart.register(LineController, LineElement, PointElement, LinearScale, Tooltip, 
 /** A Material 3 colour role; the chart reads its `--mat-sys-<role>` value from the theme. */
 export type ThemeColor = 'primary' | 'secondary' | 'tertiary' | 'outline';
 
+/** How one point is drawn: its shape, and a note added to its tooltip ('' for none). */
+export interface PointMarker {
+  shape: 'circle' | 'triangle';
+  note: string;
+}
+
 /** One line on the chart. `data[i]` is the value at `times[i]`; `null` is a gap the line bridges. */
 export interface ChartSeries {
   label: string;
@@ -35,6 +41,8 @@ export interface ChartSeries {
   color: ThemeColor;
   /** A dashed line without points, for reference values such as a goal. */
   dashed: boolean;
+  /** `markers[i]` draws the point at `times[i]`; empty means plain circles. */
+  markers: PointMarker[];
 }
 
 const DAY_MS = 86_400_000;
@@ -51,6 +59,11 @@ const DAY_MS = 86_400_000;
     .chart-box {
       position: relative;
       height: 280px;
+    }
+    @media (max-width: 600px) {
+      .chart-box {
+        height: 220px;
+      }
     }
   `,
 })
@@ -93,7 +106,13 @@ export class WeightChart {
         backgroundColor: color,
         spanGaps: true,
         borderDash: s.dashed ? [6, 4] : [],
-        pointRadius: s.dashed ? 0 : 3,
+        pointStyle: s.markers.length ? s.markers.map((m) => m.shape) : 'circle',
+        // A triangle at the same radius looks smaller than a circle.
+        pointRadius: s.dashed
+          ? 0
+          : s.markers.length
+            ? s.markers.map((m) => (m.shape === 'triangle' ? 5 : 3))
+            : 3,
         // Monotone curves never overshoot past a data point, unlike a plain tension spline.
         cubicInterpolationMode: 'monotone' as const,
       };
@@ -101,18 +120,18 @@ export class WeightChart {
 
     if (this.chart) {
       this.chart.data.datasets = datasets;
-      this.chart.options = this.themedOptions(times);
+      this.chart.options = this.themedOptions(times, series);
       this.chart.update();
       return;
     }
     this.chart = new Chart(canvas, {
       type: 'line',
       data: { datasets },
-      options: this.themedOptions(times),
+      options: this.themedOptions(times, series),
     });
   }
 
-  private themedOptions(times: number[]): ChartOptions<'line'> {
+  private themedOptions(times: number[], series: ChartSeries[]): ChartOptions<'line'> {
     const text = this.themeColor('on-surface');
     const mutedText = this.themeColor('on-surface-variant');
     const grid = this.themeColor('outline-variant');
@@ -160,7 +179,8 @@ export class WeightChart {
         },
       },
       plugins: {
-        legend: { labels: { color: text, font, usePointStyle: true } },
+        // A fixed legend shape, since a series' first point may be a triangle.
+        legend: { labels: { color: text, font, usePointStyle: true, pointStyle: 'circle' } },
         tooltip: {
           backgroundColor: this.themeColor('inverse-surface'),
           titleColor: this.themeColor('inverse-on-surface'),
@@ -171,6 +191,11 @@ export class WeightChart {
           callbacks: {
             title: (items) =>
               items.length ? formatDate(items[0].parsed.x ?? 0, 'mediumDate', this.locale) : '',
+            label: (item) => {
+              const note = series[item.datasetIndex]?.markers[item.dataIndex]?.note ?? '';
+              const label = `${item.dataset.label ?? ''}: ${item.formattedValue}`;
+              return note ? `${label} (${note})` : label;
+            },
           },
         },
       },

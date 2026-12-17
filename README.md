@@ -107,6 +107,7 @@ All settings are environment variables with sensible defaults:
 | `PORT` | `5171` | Port to listen on. |
 | `DATABASE_URL` | `sqlite:weight_tracker.db` | SQLite file. Created if missing. |
 | `RUST_LOG` | `info,tower_http=debug` | Log level, e.g. `RUST_LOG=debug make run`. |
+| `COOKIE_SECURE` | `true` | `false` drops the session cookie's `Secure` flag, to use the app over plain HTTP on another host (e.g. a phone on the LAN). Not needed for `localhost`. |
 
 ## How the frontend is served
 

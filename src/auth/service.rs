@@ -1,6 +1,11 @@
 use sqlx::SqlitePool;
 
-use super::{model::CredentialsInput, password, repository};
+use super::{
+    limiter::LoginLimiter,
+    model::CredentialsInput,
+    password, repository,
+    session::{hex, session_id},
+};
 use crate::{error::AppError, users::model::User};
 
 pub async fn register(
@@ -25,16 +30,30 @@ pub async fn register(
     Ok((new_user.into(), token))
 }
 
-/// Unknown email and wrong password both give the same 401, so the response
-/// doesn't reveal which emails have an account.
-pub async fn login(pool: &SqlitePool, input: CredentialsInput) -> Result<(User, String), AppError> {
+/// Unknown email and wrong password both give the same 401 after the same
+/// argon2 work, so neither the response nor its timing reveals which emails
+/// have an account. Too many failures for an email give 429 (see `limiter`).
+pub async fn login(
+    pool: &SqlitePool,
+    limiter: &LoginLimiter,
+    input: CredentialsInput,
+) -> Result<(User, String), AppError> {
     let email = input.email.trim().to_lowercase();
-    let (user_id, hash) = repository::find_credentials(pool, &email)
-        .await?
-        .ok_or(AppError::Unauthorized)?;
-    if !password::verify(input.password, hash).await? {
+    limiter.check(&email)?;
+    let verified = match repository::find_credentials(pool, &email).await? {
+        Some((user_id, hash)) => password::verify(input.password, hash)
+            .await?
+            .then_some(user_id),
+        None => {
+            password::verify_dummy(input.password).await?;
+            None
+        }
+    };
+    let Some(user_id) = verified else {
+        limiter.record_failure(&email);
         return Err(AppError::Unauthorized);
-    }
+    };
+    limiter.clear(&email);
     repository::delete_expired_sessions(pool).await?;
     let token = start_session(pool, user_id).await?;
     let user = crate::users::service::get_me(pool, user_id).await?;
@@ -42,14 +61,14 @@ pub async fn login(pool: &SqlitePool, input: CredentialsInput) -> Result<(User, 
 }
 
 pub async fn logout(pool: &SqlitePool, token: &str) -> Result<(), AppError> {
-    repository::delete_session(pool, token).await?;
+    repository::delete_session(pool, &session_id(token)).await?;
     Ok(())
 }
 
 async fn start_session(pool: &SqlitePool, user_id: i64) -> Result<String, AppError> {
     let mut bytes = [0u8; 32];
     getrandom::fill(&mut bytes).map_err(|e| AppError::Internal(e.to_string()))?;
-    let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
-    repository::create_session(pool, &token, user_id).await?;
+    let token = hex(&bytes);
+    repository::create_session(pool, &session_id(&token), user_id).await?;
     Ok(token)
 }

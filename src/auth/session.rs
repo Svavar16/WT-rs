@@ -4,6 +4,10 @@
 //! Rolling expiry: a session lasts 30 days from its last renewal, and any request
 //! with a session last renewed over a day ago renews it (database and cookie).
 //! So you stay signed in as long as you use the app at least once a month.
+//!
+//! The database keeps only a SHA-256 of each token (`session_id`), so a copy of
+//! the database can't be used to sign in. The token itself is 32 random bytes,
+//! so a fast hash is enough here; slow hashing is for guessable passwords.
 
 use axum::{
     extract::{FromRequestParts, Request, State},
@@ -15,7 +19,9 @@ use axum_extra::extract::{
     CookieJar,
     cookie::{Cookie, SameSite},
 };
+use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
+use std::sync::LazyLock;
 
 use super::repository;
 use crate::error::AppError;
@@ -43,12 +49,23 @@ impl<S: Send + Sync> FromRequestParts<S> for CurrentUser {
     }
 }
 
+/// The `sessions.id` stored for a token: its SHA-256, in hex.
+pub fn session_id(token: &str) -> String {
+    hex(&Sha256::digest(token.as_bytes()))
+}
+
+pub fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
 /// The cookie that carries the session token. HttpOnly keeps it away from
-/// JavaScript; SameSite=Lax stops other sites from sending it with their forms.
+/// JavaScript; SameSite=Lax stops other sites from sending it with their forms;
+/// Secure keeps it off plain HTTP.
 pub fn session_cookie(token: String) -> Cookie<'static> {
     Cookie::build((COOKIE_NAME, token))
         .http_only(true)
         .same_site(SameSite::Lax)
+        .secure(secure_cookies())
         .path("/")
         .max_age(time::Duration::days(30))
         .build()
@@ -56,7 +73,19 @@ pub fn session_cookie(token: String) -> Cookie<'static> {
 
 /// What `jar.remove(...)` needs to delete the cookie: the same name and path.
 pub fn removal_cookie() -> Cookie<'static> {
-    Cookie::build(COOKIE_NAME).path("/").build()
+    Cookie::build(COOKIE_NAME)
+        .path("/")
+        .secure(secure_cookies())
+        .build()
+}
+
+/// `COOKIE_SECURE=false` turns the Secure flag off, for using the app over plain
+/// HTTP on another host (e.g. a phone on the LAN). Browsers accept Secure cookies
+/// from http://localhost, so `make dev` works with it on. Read once, on first use.
+fn secure_cookies() -> bool {
+    static SECURE: LazyLock<bool> =
+        LazyLock::new(|| std::env::var("COOKIE_SECURE").map_or(true, |v| v != "false"));
+    *SECURE
 }
 
 /// Runs before every API handler (like ASP.NET's authentication middleware):
@@ -71,10 +100,11 @@ pub async fn session_middleware(
     let mut renewed_token = None;
 
     if let Some(token) = jar.get(COOKIE_NAME).map(|c| c.value().to_owned()) {
-        match repository::find_session(&pool, &token).await {
+        let id = session_id(&token);
+        match repository::find_session(&pool, &id).await {
             Ok(Some((user_id, due_for_renewal))) => {
                 if due_for_renewal {
-                    if let Err(e) = repository::renew_session(&pool, &token).await {
+                    if let Err(e) = repository::renew_session(&pool, &id).await {
                         return AppError::from(e).into_response();
                     }
                     renewed_token = Some(token);

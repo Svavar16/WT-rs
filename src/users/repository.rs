@@ -55,6 +55,20 @@ pub async fn set_password_hash(pool: &SqlitePool, id: i64, hash: &str) -> Result
     Ok(())
 }
 
+/// Signs the user out everywhere except the session `keep_id` (a hashed id).
+pub async fn delete_other_sessions(
+    pool: &SqlitePool,
+    id: i64,
+    keep_id: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM sessions WHERE user_id = ? AND id != ?")
+        .bind(id)
+        .bind(keep_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
 /// Deletes the user; `ON DELETE CASCADE` removes their weights and sessions.
 pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM users WHERE id = ?")

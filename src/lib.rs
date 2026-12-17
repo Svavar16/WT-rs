@@ -4,10 +4,13 @@ pub mod db;
 pub mod error;
 pub mod health;
 pub mod reminders;
+pub mod routines;
 pub mod users;
 pub mod weights;
 
-use axum::{Json, Router, middleware, routing::get};
+use std::sync::Arc;
+
+use axum::{Extension, Json, Router, middleware, routing::get};
 use sqlx::SqlitePool;
 use tower_http::trace::TraceLayer;
 use utoipa::OpenApi;
@@ -37,7 +40,13 @@ use crate::assets::static_file;
 #[openapi(info(title = "Weight track api"))]
 struct ApiDoc;
 
+/// The app, with Gemini configured from the environment (see routines/gemini.rs).
 pub fn build_router(pool: SqlitePool) -> Router {
+    build_router_with(pool, routines::gemini::Gemini::from_env())
+}
+
+/// `build_router` with a given Gemini client (tests point it at a fake server).
+pub fn build_router_with(pool: SqlitePool, gemini: routines::gemini::Gemini) -> Router {
     let (router, openapi) = OpenApiRouter::with_openapi(ApiDoc::openapi())
         .nest(
             "/api/v1",
@@ -47,6 +56,7 @@ pub fn build_router(pool: SqlitePool) -> Router {
                 .merge(users::router())
                 .merge(weights::router())
                 .merge(reminders::router())
+                .merge(routines::router())
                 // Reads the session cookie on every API request (see auth/session.rs).
                 .layer(middleware::from_fn_with_state(
                     pool.clone(),
@@ -60,6 +70,9 @@ pub fn build_router(pool: SqlitePool) -> Router {
         .route("/api/openapi.json", get(move || async move { Json(spec) }))
         .merge(Scalar::with_url("/api/docs", openapi))
         .with_state(pool)
+        .layer(Extension(gemini))
+        // Failed password attempts, shared by every request (see auth/limiter.rs).
+        .layer(Extension(Arc::new(auth::limiter::LoginLimiter::default())))
         .fallback(static_file)
         .layer(TraceLayer::new_for_http())
 }

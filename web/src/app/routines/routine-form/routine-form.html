@@ -1,0 +1,66 @@
+<mat-card appearance="outlined" class="form-card">
+  <mat-card-header>
+    <mat-card-title>{{ text.formTitle }}</mat-card-title>
+  </mat-card-header>
+  <form [formGroup]="form" (ngSubmit)="submit()">
+    <mat-card-content class="stack">
+      <mat-form-field>
+        <mat-label>{{ text.goal }}</mat-label>
+        <mat-select formControlName="goal">
+          @for (option of goals; track option.value) {
+            <mat-option [value]="option.value">{{ option.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ text.experience }}</mat-label>
+        <mat-select formControlName="experience">
+          @for (option of experiences; track option.value) {
+            <mat-option [value]="option.value">{{ option.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ text.daysPerWeek }}</mat-label>
+        <mat-select formControlName="daysPerWeek">
+          @for (days of dayOptions; track days) {
+            <mat-option [value]="days">{{ days }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ text.sessionMinutes }}</mat-label>
+        <mat-select formControlName="sessionMinutes">
+          @for (minutes of minuteOptions; track minutes) {
+            <mat-option [value]="minutes">{{ minutes }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ text.equipment }}</mat-label>
+        <mat-select formControlName="equipment">
+          @for (option of equipments; track option.value) {
+            <mat-option [value]="option.value">{{ option.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ text.notes }}</mat-label>
+        <textarea matInput formControlName="notes" rows="3" maxlength="500"></textarea>
+        <mat-hint>{{ text.notesHint }}</mat-hint>
+        @if (form.controls.notes.hasError('maxlength')) {
+          <mat-error>{{ text.notesTooLong }}</mat-error>
+        }
+      </mat-form-field>
+      <p class="privacy">{{ text.privacy }}</p>
+    </mat-card-content>
+    <mat-card-actions align="end">
+      @if (cancellable()) {
+        <button matButton type="button" (click)="cancelled.emit()">{{ text.cancel }}</button>
+      }
+      <button matButton="filled" type="submit" data-action="generate-routine">
+        {{ text.generate }}
+      </button>
+    </mat-card-actions>
+  </form>
+</mat-card>

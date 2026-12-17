@@ -34,11 +34,14 @@
         <mat-card appearance="outlined">
           <mat-card-content>
             <app-weight-chart [times]="times()" [series]="bodySeries()" />
+            @if (showMethodLegend()) {
+              <p class="method-legend">{{ text.methodLegend }}</p>
+            }
           </mat-card-content>
         </mat-card>
       </div>
       <div class="summary">
-        <mat-card appearance="outlined">
+        <mat-card appearance="outlined" class="first-on-phone">
           <mat-card-header
             ><mat-card-title>{{ text.latestTitle }}</mat-card-title></mat-card-header
           >
@@ -47,16 +50,22 @@
             @if (latest.bmi !== null) {
               <p>{{ text.bmi((latest.bmi | number: '1.0-1') ?? '') }}</p>
             }
-            @if (latest.fatPercentage !== null) {
-              <p>{{ text.fat((latest.fatPercentage | number: '1.0-1') ?? '') }}</p>
+            @if (latestFat()) {
+              <p>{{ latestFat() }}</p>
             }
             @if (latest.waistInCm !== null) {
               <p>{{ text.waist(latest.waistInCm) }}</p>
             }
+            @if (latest.neckInCm !== null) {
+              <p>{{ text.neck(latest.neckInCm) }}</p>
+            }
+            @if (latest.hipInCm !== null) {
+              <p>{{ text.hip(latest.hipInCm) }}</p>
+            }
           </mat-card-content>
         </mat-card>
         @if (goal(); as goal) {
-          <mat-card appearance="outlined">
+          <mat-card appearance="outlined" class="first-on-phone">
             <mat-card-header
               ><mat-card-title>{{ text.goalTitle }}</mat-card-title></mat-card-header
             >

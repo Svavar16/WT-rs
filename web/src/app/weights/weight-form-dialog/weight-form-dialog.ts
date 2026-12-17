@@ -1,5 +1,14 @@
 import { ChangeDetectionStrategy, Component, LOCALE_ID, inject, signal } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormGroupDirective,
+  NgForm,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
+import { ErrorStateMatcher } from '@angular/material/core';
 import {
   MAT_DIALOG_DATA,
   MatDialog,
@@ -10,6 +19,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Observable } from 'rxjs';
+import { AuthService } from '../../auth/auth.service';
 import { NotifyService } from '../../shared/notify.service';
 import {
   decimalRangeValidator,
@@ -51,6 +61,13 @@ export function openWeightForm(
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './weight-form-dialog.html',
+  styles: `
+    .hint {
+      margin: 0;
+      color: var(--mat-sys-on-surface-variant);
+      font: var(--mat-sys-body-small);
+    }
+  `,
 })
 export class WeightFormDialog {
   private readonly dialogRef = inject<MatDialogRef<WeightFormDialog, boolean>>(MatDialogRef);
@@ -60,29 +77,44 @@ export class WeightFormDialog {
   private readonly editing = inject<WeightFormData>(MAT_DIALOG_DATA).weight;
 
   protected readonly text = weightsText;
+  /** Women need the hip as well for the Navy method; the profile guard makes sure sex is set. */
+  protected readonly askHip = inject(AuthService).user()?.male === false;
+  protected readonly neckErrors = new NeckErrorMatcher();
   protected readonly title = this.editing ? weightsText.editTitle : weightsText.newTitle;
   protected readonly saving = signal(false);
-  protected readonly form = inject(NonNullableFormBuilder).group({
-    weight: [
-      this.editing ? formatDecimalInput(this.editing.weight, this.locale) : '',
-      [Validators.required, decimalValidator, decimalRangeValidator(20, 500)],
-    ],
-    waistInCm: [
-      this.editing?.waistInCm != null ? String(this.editing.waistInCm) : '',
-      [decimalValidator, decimalRangeValidator(30, 300)],
-    ],
-  });
+  protected readonly form = inject(NonNullableFormBuilder).group(
+    {
+      weight: [
+        this.editing ? formatDecimalInput(this.editing.weight, this.locale) : '',
+        [Validators.required, decimalValidator, decimalRangeValidator(20, 500)],
+      ],
+      waistInCm: [
+        measurementText(this.editing?.waistInCm),
+        [decimalValidator, decimalRangeValidator(30, 300)],
+      ],
+      neckInCm: [
+        measurementText(this.editing?.neckInCm),
+        [decimalValidator, decimalRangeValidator(20, 80)],
+      ],
+      hipInCm: [
+        this.askHip ? measurementText(this.editing?.hipInCm) : '',
+        [decimalValidator, decimalRangeValidator(50, 250)],
+      ],
+    },
+    { validators: waistAboveNeck },
+  );
 
   protected save(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
-    const { weight, waistInCm } = this.form.getRawValue();
-    const waist = parseDecimal(waistInCm);
+    const { weight, waistInCm, neckInCm, hipInCm } = this.form.getRawValue();
     const input: WeightInput = {
       weight: parseDecimal(weight) ?? 0,
-      waistInCm: waist === null ? null : Math.round(waist),
+      waistInCm: wholeCm(waistInCm),
+      neckInCm: wholeCm(neckInCm),
+      hipInCm: wholeCm(hipInCm),
     };
 
     this.saving.set(true);
@@ -99,5 +131,31 @@ export class WeightFormDialog {
         this.notify.error(err, weightsText.saveFailed);
       },
     });
+  }
+}
+
+function measurementText(cm: number | null | undefined): string {
+  return cm == null ? '' : String(cm);
+}
+
+/** Measurements are stored in whole cm. */
+function wholeCm(text: string): number | null {
+  const value = parseDecimal(text);
+  return value === null ? null : Math.round(value);
+}
+
+/** The Navy formula takes the log of waist (+ hip) minus neck, so the neck must be the smaller. */
+function waistAboveNeck(group: AbstractControl): ValidationErrors | null {
+  const waist = wholeCm(String(group.get('waistInCm')?.value ?? ''));
+  const neck = wholeCm(String(group.get('neckInCm')?.value ?? ''));
+  const hip = wholeCm(String(group.get('hipInCm')?.value ?? '')) ?? 0;
+  return waist === null || neck === null || waist + hip > neck ? null : { neckTooLarge: true };
+}
+
+/** Shows the form-level `neckTooLarge` error on the neck field. */
+class NeckErrorMatcher implements ErrorStateMatcher {
+  public isErrorState(control: AbstractControl | null, form: FormGroupDirective | NgForm | null) {
+    const touched = !!control?.touched || !!form?.submitted;
+    return touched && (!!control?.invalid || !!form?.hasError('neckTooLarge'));
   }
 }

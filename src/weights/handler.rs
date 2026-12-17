@@ -34,7 +34,7 @@ pub async fn list(
     request_body = WeightInput,
     responses(
         (status = 201, description = "The new weigh-in", body = Weight),
-        (status = 400, description = "Weight or waist out of range"),
+        (status = 400, description = "Weight or a measurement out of range, or the waist not larger than the neck"),
         (status = 401, description = "Not signed in"),
     )
 )]
@@ -55,7 +55,7 @@ pub async fn create(
     request_body = WeightInput,
     responses(
         (status = 200, description = "The updated weigh-in", body = Weight),
-        (status = 400, description = "Weight or waist out of range"),
+        (status = 400, description = "Weight or a measurement out of range, or the waist not larger than the neck"),
         (status = 401, description = "Not signed in"),
         (status = 404, description = "No such weigh-in for this user"),
     )

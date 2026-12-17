@@ -6,9 +6,12 @@ const daysAgo = (days: number): Weight => ({
   id: days,
   weight: 80,
   waistInCm: null,
+  neckInCm: null,
+  hipInCm: null,
   created: new Date(now.getTime() - days * 86_400_000).toISOString(),
   bmi: null,
   fatPercentage: null,
+  fatMethod: null,
 });
 
 describe('inRange', () => {

@@ -11,5 +11,6 @@ export const authText = {
   toRegister: $localize`:Login; link to the register page@@auth.to-register:No account yet? Register`,
   toLogin: $localize`:Register; link to the login page@@auth.to-login:Already have an account? Log in`,
   loginFailed: $localize`:Login; error when the credentials are wrong@@auth.login-failed:Invalid email or password`,
+  tooManyAttempts: $localize`:Login; error after too many wrong passwords (the server locks the email for 15 minutes)@@auth.too-many-attempts:Too many failed attempts. Try again in a few minutes.`,
   registerFailed: $localize`:Register; generic error when registration fails@@auth.register-failed:Could not create the account`,
 };

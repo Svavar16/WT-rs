@@ -1,4 +1,4 @@
-import { Weight } from './weight.model';
+import { FatMethod, Weight } from './weight.model';
 
 /** Difference newest minus previous weigh-in: kg and BMI points (null if a BMI is missing). */
 export interface WeightChange {
@@ -36,4 +36,9 @@ export function idealWeight(heightM: number): number {
 
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+/** How a weigh-in's fat % was computed; `null` without one. Older weigh-ins saved before the method was stored count as `'bmi'`. */
+export function fatMethodOf(weight: Weight): FatMethod | null {
+  return weight.fatPercentage === null ? null : (weight.fatMethod ?? 'bmi');
 }

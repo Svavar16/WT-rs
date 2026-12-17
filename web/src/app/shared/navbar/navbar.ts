@@ -10,6 +10,7 @@ import { WeightService } from '../../weights/weight.service';
 import { ColorSchemePreference, ColorSchemeService } from '../color-scheme.service';
 import { LANGUAGES, Language } from '../language';
 import { LanguageService } from '../language.service';
+import { routinesText } from '../../routines/routines.lang';
 import { sharedText } from '../shared.lang';
 
 const SCHEME_OPTIONS: readonly { value: ColorSchemePreference; label: string; icon: string }[] = [
@@ -41,6 +42,7 @@ export class Navbar {
   private readonly languageService = inject(LanguageService);
 
   protected readonly text = sharedText;
+  protected readonly routineText = routinesText;
   protected readonly schemeOptions = SCHEME_OPTIONS;
   protected readonly languages = LANGUAGES;
   protected readonly language = this.languageService.current;

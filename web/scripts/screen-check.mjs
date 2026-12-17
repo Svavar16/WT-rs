@@ -52,6 +52,12 @@ await withPage(async ({ js, click, go, screenshot, setup }) => {
   await sleep(600);
   await go('/list');
   await shot('list');
+  await go('/routine');
+  await shot('routine');
+  await click('[data-action="edit-weight"]');
+  await sleep(400);
+  await shot('routine-edit');
+  await click('[data-action="cancel-weight"]');
   await go('/profile');
   await shot('profile');
   await click('[data-action="logout"]');

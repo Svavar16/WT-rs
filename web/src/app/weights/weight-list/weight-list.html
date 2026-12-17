@@ -10,7 +10,10 @@
       @for (weight of weights(); track weight.id) {
         <mat-list-item>
           <span matListItemTitle>{{ text.kg((weight.weight | number: '1.0-1') ?? '') }}</span>
-          <span matListItemLine>{{ detail(weight) }}</span>
+          <span matListItemLine>{{ date(weight) }}</span>
+          @if (measurements(weight); as measurements) {
+            <span matListItemLine>{{ measurements }}</span>
+          }
           <div matListItemMeta class="row-actions">
             <button matIconButton [attr.aria-label]="text.edit" (click)="edit(weight)">
               <mat-icon>edit</mat-icon>

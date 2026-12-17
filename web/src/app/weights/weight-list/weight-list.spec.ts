@@ -15,9 +15,12 @@ const weight: Weight = {
   id: 3,
   weight: 85,
   waistInCm: null,
+  neckInCm: null,
+  hipInCm: null,
   created: '2026-11-08T08:00:00Z',
   bmi: 26.2,
   fatPercentage: 22,
+  fatMethod: 'bmi',
 };
 
 describe('WeightList', () => {
@@ -54,6 +57,15 @@ describe('WeightList', () => {
   it('lists the weigh-ins', async () => {
     const el = await render();
     expect(el.textContent).toContain('85 kg');
+  });
+
+  it('puts the measurements on their own line, only when there are any', async () => {
+    const measured = { ...weight, id: 4, waistInCm: 90, neckInCm: 40 };
+    const el = await render((req) => req.flush([measured, weight]));
+    const rows = el.querySelectorAll('mat-list-item');
+    expect(rows[0].querySelectorAll('[matListItemLine]').length).toBe(2);
+    expect(rows[0].textContent).toContain('Waist 90 cm · Neck 40 cm');
+    expect(rows[1].querySelectorAll('[matListItemLine]').length).toBe(1);
   });
 
   it('shows a retry button instead of a spinner when loading fails, and retries', async () => {

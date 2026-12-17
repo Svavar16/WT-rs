@@ -2,6 +2,7 @@ use sqlx::SqlitePool;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 mod handler;
+pub mod limiter;
 mod model;
 pub mod password;
 mod repository;

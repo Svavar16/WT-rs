@@ -48,10 +48,13 @@ export class AuthLogin {
       next: () => void this.router.navigate(['/']),
       error: (err: unknown) => {
         this.submitting.set(false);
+        const status = err instanceof HttpErrorResponse ? err.status : 0;
         this.errorMessage.set(
-          err instanceof HttpErrorResponse && err.status === 401
+          status === 401
             ? authText.loginFailed
-            : apiErrorMessage(err, sharedText.unexpectedError),
+            : status === 429
+              ? authText.tooManyAttempts
+              : apiErrorMessage(err, sharedText.unexpectedError),
         );
       },
     });

@@ -53,12 +53,27 @@ The user writes the Rust backend to learn Rust; Claude builds the frontend.
   renews the session (rolling 30 days, at most once a day), and the
   `CurrentUser` extractor: a `user: CurrentUser` handler parameter means
   "signed in only" (401 otherwise). Every query on user data is scoped to
-  `user.id`.
+  `user.id`. The database stores only the SHA-256 of each token
+  (`session_id`); the cookie is `Secure` unless `COOKIE_SECURE=false`.
+  `limiter.rs` (an `Extension`) answers 429 after 5 wrong passwords in 15
+  minutes, per email for login and per user for change password / delete
+  account; at most 4 argon2 runs at once; login with an unknown email still
+  runs argon2 (dummy hash) so timing doesn't reveal accounts. Changing the
+  password signs out the user's other sessions.
 - **Reminders** (`src/reminders/`): Web Push. `main` spawns `service::run`, which
   every 10 minutes sends the Sunday-evening (18:00 UTC) reminder to devices whose
   user has no weigh-in since Monday, at most once a week. The VAPID key is
   generated on first use and kept in `app_secrets`; changing it breaks every
   subscription. `VAPID_SUBJECT` env var: contact URL for the push services.
+- **Routines** (`src/routines/`): Gemini (`gemini.rs`, env `GEMINI_API_KEY`,
+  `GEMINI_MODEL`) writes a two-week template with a weekly multiplier per
+  exercise; the frontend (`routine-progression.ts`) grows it over 13 weeks. One
+  routine per user per 90 days; a failed call doesn't count. Gemini never gets
+  email, name, phone or date of birth (notes are scrubbed), and `sanitize`
+  clamps whatever it returns. `PUT /routines/{id}/starting-weight` changes one
+  exercise's week 1 weight (by template week/day/exercise index) without
+  touching the 90 days. The client is an `Extension`; tests use
+  `build_router_with` and a fake Gemini server.
 - **Tests:** API flows live in `tests/api.rs` (a `Client` that keeps the cookie);
   unit tests next to the code.
 
