@@ -26,6 +26,17 @@
     order: -1;
   }
 }
+/* Phones: the Material card titles and the big numbers are scaled down, so the cards read as one stack. */
+@media (max-width: 600px) {
+  .big {
+    font-size: 1.5rem;
+    margin: 4px 0;
+  }
+  mat-card-title {
+    font-size: 1.125rem;
+    line-height: 1.4;
+  }
+}
 .range {
   /* flex-start in the chart column; justify-self when the column is display: contents on phones. */
   align-self: flex-start;
