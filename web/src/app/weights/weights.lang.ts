@@ -36,9 +36,16 @@ export const weightsText = {
   idealWeight: (kg: string) =>
     $localize`:Dashboard; weight at BMI 22@@weights.ideal-weight:A BMI of 22 is ${kg}:kg: kg`,
   bmi: (value: string) => $localize`:Dashboard; current BMI@@weights.bmi:BMI ${value}:value:`,
-  fat: (value: string) =>
-    $localize`:Dashboard; current fat percentage@@weights.fat:Fat ${value}:value:%`,
   waist: (cm: number) => $localize`:Weights; waist measurement@@weights.waist:Waist ${cm}:cm: cm`,
+  neck: (cm: number) => $localize`:Weights; neck measurement@@weights.neck:Neck ${cm}:cm: cm`,
+  hip: (cm: number) => $localize`:Weights; hip measurement@@weights.hip:Hip ${cm}:cm: cm`,
+  fatNavy: (value: string) =>
+    $localize`:Dashboard; fat percentage by the U.S. Navy tape method@@weights.fat-navy:Fat ${value}:value:% (Navy method)`,
+  fatBmi: (value: string) =>
+    $localize`:Dashboard; fat percentage estimated from BMI and age@@weights.fat-bmi:Fat ${value}:value:% (BMI estimate)`,
+  methodNavy: $localize`:Chart; tooltip note on a Navy-method fat point@@weights.method-navy:Navy method`,
+  methodBmi: $localize`:Chart; tooltip note on a BMI-estimate fat point@@weights.method-bmi:BMI estimate`,
+  methodLegend: $localize`:Chart; explains the two fat % point shapes@@weights.method-legend:▲ Navy method (waist and neck) · ● BMI estimate`,
   kg: (kg: string) => $localize`:Weights; weight in kilograms@@weights.kg:${kg}:kg: kg`,
   listTitle: $localize`:Weight list; page title@@weights.list-title:My weigh-ins`,
   listEmpty: $localize`:Weight list; no weigh-ins@@weights.list-empty:No weigh-ins found`,
@@ -56,6 +63,13 @@ export const weightsText = {
   editTitle: $localize`:Weight form; title when editing@@weights.edit-title:Edit weight`,
   weightLabel: $localize`:Weight form; weight field label@@weights.weight-label:Weight (kg)`,
   waistLabel: $localize`:Weight form; waist field label@@weights.waist-label:Waist (cm, optional)`,
+  neckLabel: $localize`:Weight form; neck field label@@weights.neck-label:Neck (cm, optional)`,
+  hipLabel: $localize`:Weight form; hip field label, shown to women only@@weights.hip-label:Hip (cm, optional)`,
+  navyHint: $localize`:Weight form; why to measure, for men@@weights.navy-hint:Add your waist and neck for a more accurate fat % (Navy method).`,
+  navyHintWomen: $localize`:Weight form; why to measure, for women@@weights.navy-hint-women:Add your waist, neck and hip for a more accurate fat % (Navy method).`,
+  neckRange: $localize`:Weight form; neck out of range error@@weights.neck-range:Must be between 20 and 80 cm`,
+  hipRange: $localize`:Weight form; hip out of range error@@weights.hip-range:Must be between 50 and 250 cm`,
+  neckTooLarge: $localize`:Weight form; neck not smaller than the waist@@weights.neck-too-large:Must be smaller than your waist`,
   required: $localize`:Weight form; required field error@@weights.required:Required`,
   invalidNumber: $localize`:Weight form; not-a-number error@@weights.invalid-number:Must be a number`,
   weightRange: $localize`:Weight form; weight out of range error@@weights.weight-range:Must be between 20 and 500 kg`,

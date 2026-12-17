@@ -147,7 +147,7 @@ describe('mockBackendInterceptor', () => {
 
   it('deletes the account and its weigh-ins only with the right password', async () => {
     await post('/api/v1/auth/register', { email: 'gone@b.is', password: 'longenough' });
-    await post('/api/v1/weights', { weight: 80, waistInCm: null });
+    await post('/api/v1/weights', { weight: 80, waistInCm: null, neckInCm: null, hipInCm: null });
     const remove = (password: string) =>
       status(firstValueFrom(http.delete('/api/v1/users/me', { body: { password } })));
 
@@ -163,13 +163,21 @@ describe('mockBackendInterceptor', () => {
     await post('/api/v1/auth/register', { email: 'new@b.is', password: 'longenough' });
     await put('/api/v1/users/me', { height: 2, dateOfBirth: '1990-01-01', male: true });
 
-    const created = await post<Weight>('/api/v1/weights', { weight: 80, waistInCm: null });
+    const created = await post<Weight>('/api/v1/weights', {
+      weight: 80,
+      waistInCm: null,
+      neckInCm: null,
+      hipInCm: null,
+    });
     expect(created.bmi).toBe(20);
     expect(created.fatPercentage).not.toBeNull();
+    expect(created.fatMethod).toBe('bmi');
 
     const updated = await put<Weight>(`/api/v1/weights/${created.id}`, {
       weight: 100,
       waistInCm: 90,
+      neckInCm: null,
+      hipInCm: null,
     });
     expect(updated).toMatchObject({
       id: created.id,
@@ -184,14 +192,63 @@ describe('mockBackendInterceptor', () => {
     expect(await status(del(`/api/v1/weights/${created.id}`))).toBe(404);
   });
 
+  it('uses the Navy method with waist and neck for men, falling back to BMI without them', async () => {
+    await post('/api/v1/auth/register', { email: 'navy@b.is', password: 'longenough' });
+    await put('/api/v1/users/me', { height: 2, dateOfBirth: '1990-01-01', male: true });
+
+    const navy = await post<Weight>('/api/v1/weights', {
+      weight: 80,
+      waistInCm: 90,
+      neckInCm: 40,
+      hipInCm: null,
+    });
+    expect(navy).toMatchObject({ neckInCm: 40, fatPercentage: 15.25, fatMethod: 'navy' });
+
+    const waistOnly = await post<Weight>('/api/v1/weights', {
+      weight: 80,
+      waistInCm: 90,
+      neckInCm: null,
+      hipInCm: null,
+    });
+    expect(waistOnly.fatMethod).toBe('bmi');
+  });
+
+  it('needs the hip too for the Navy method for women', async () => {
+    await post('/api/v1/auth/register', { email: 'hip@b.is', password: 'longenough' });
+    await put('/api/v1/users/me', { height: 1.7, dateOfBirth: '1990-01-01', male: false });
+    const body = { weight: 70, waistInCm: 80, neckInCm: 34, hipInCm: null };
+
+    expect((await post<Weight>('/api/v1/weights', body)).fatMethod).toBe('bmi');
+    expect(await post<Weight>('/api/v1/weights', { ...body, hipInCm: 100 })).toMatchObject({
+      fatPercentage: 30.07,
+      fatMethod: 'navy',
+    });
+  });
+
+  it('rejects a waist not larger than the neck with 400', async () => {
+    await post('/api/v1/auth/register', { email: 'neck@b.is', password: 'longenough' });
+    await put('/api/v1/users/me', { height: 2, dateOfBirth: '1990-01-01', male: true });
+    const body = { weight: 80, waistInCm: 40, neckInCm: 40, hipInCm: null };
+    expect(await status(post('/api/v1/weights', body))).toBe(400);
+  });
+
   it('rejects an invalid weight with 400', async () => {
     await loginDemo();
-    expect(await status(post('/api/v1/weights', { weight: -1, waistInCm: null }))).toBe(400);
+    expect(
+      await status(
+        post('/api/v1/weights', { weight: -1, waistInCm: null, neckInCm: null, hipInCm: null }),
+      ),
+    ).toBe(400);
   });
 
   it('keeps its data across reloads', async () => {
     await loginDemo();
-    const created = await post<Weight>('/api/v1/weights', { weight: 77, waistInCm: null });
+    const created = await post<Weight>('/api/v1/weights', {
+      weight: 77,
+      waistInCm: null,
+      neckInCm: null,
+      hipInCm: null,
+    });
     boot();
     const weights = await get<Weight[]>('/api/v1/weights');
     expect(weights.some((w) => w.id === created.id)).toBe(true);

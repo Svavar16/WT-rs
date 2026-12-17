@@ -15,9 +15,12 @@ const weight: Weight = {
   id: 3,
   weight: 85,
   waistInCm: null,
+  neckInCm: null,
+  hipInCm: null,
   created: '2026-11-08T08:00:00Z',
   bmi: 26.2,
   fatPercentage: 22,
+  fatMethod: 'bmi',
 };
 
 describe('WeightList', () => {

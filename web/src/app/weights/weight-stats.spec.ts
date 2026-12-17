@@ -1,8 +1,18 @@
 import { Weight } from './weight.model';
-import { chronological, idealWeight, latestChange, newestFirst } from './weight-stats';
+import { chronological, fatMethodOf, idealWeight, latestChange, newestFirst } from './weight-stats';
 
 function w(id: number, weight: number, created: string, bmi: number | null = null): Weight {
-  return { id, weight, waistInCm: null, created, bmi, fatPercentage: null };
+  return {
+    id,
+    weight,
+    waistInCm: null,
+    neckInCm: null,
+    hipInCm: null,
+    created,
+    bmi,
+    fatPercentage: null,
+    fatMethod: null,
+  };
 }
 
 describe('weight stats', () => {
@@ -35,5 +45,11 @@ describe('weight stats', () => {
 
   it('computes the ideal weight for BMI 22', () => {
     expect(idealWeight(1.8)).toBeCloseTo(71.28);
+  });
+
+  it('names the fat % method, counting older weigh-ins without one as BMI', () => {
+    expect(fatMethodOf(older)).toBeNull();
+    expect(fatMethodOf({ ...older, fatPercentage: 20 })).toBe('bmi');
+    expect(fatMethodOf({ ...older, fatPercentage: 18, fatMethod: 'navy' })).toBe('navy');
   });
 });

@@ -509,12 +509,46 @@ async fn nobody_sees_or_changes_another_users_weights() {
 }
 
 #[tokio::test]
+async fn weights_use_the_navy_method_with_waist_and_neck() {
+    let mut client = Client::signed_up_with_profile("a@b.is").await;
+
+    let navy = client
+        .send(
+            "POST",
+            "/api/v1/weights",
+            Some(json!({ "weight": 81, "waistInCm": 90, "neckInCm": 40 })),
+        )
+        .await;
+    assert_eq!(navy.status, StatusCode::CREATED);
+    assert_eq!(navy.body["neckInCm"], 40);
+    assert_eq!(navy.body["hipInCm"], Value::Null);
+    assert_eq!(navy.body["fatPercentage"], 18.37);
+    assert_eq!(navy.body["fatMethod"], "navy");
+
+    // Without the neck, the same weigh-in falls back to the BMI estimate.
+    let id = navy.body["id"].as_i64().unwrap();
+    let bmi = client
+        .send(
+            "PUT",
+            &format!("/api/v1/weights/{id}"),
+            Some(json!({ "weight": 81, "waistInCm": 90, "neckInCm": null })),
+        )
+        .await;
+    assert_eq!(bmi.body["fatMethod"], "bmi");
+    assert_eq!(bmi.body["fatPercentage"], 22.08);
+    assert_eq!(bmi.body["neckInCm"], Value::Null);
+}
+
+#[tokio::test]
 async fn weights_validate_input() {
     let mut client = Client::signed_up_with_profile("a@b.is").await;
 
     for body in [
         json!({ "weight": 0 }),
         json!({ "weight": 80, "waistInCm": -5 }),
+        json!({ "weight": 80, "neckInCm": 0 }),
+        json!({ "weight": 80, "hipInCm": 1000 }),
+        json!({ "weight": 80, "waistInCm": 40, "neckInCm": 40 }),
     ] {
         let reply = client.send("POST", "/api/v1/weights", Some(body)).await;
         assert_eq!(reply.status, StatusCode::BAD_REQUEST);

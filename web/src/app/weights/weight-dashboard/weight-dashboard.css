@@ -28,3 +28,9 @@
 .goal mat-progress-bar {
   margin: 8px 0;
 }
+
+.method-legend {
+  margin: 8px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}

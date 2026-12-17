@@ -29,7 +29,7 @@ export const MOCK_LATENCY_MS = new InjectionToken<number>('MOCK_LATENCY_MS', {
 });
 
 // Bump the suffix when the seed changes, so stale browser data is ignored.
-const STORAGE_KEY = 'wt.mock-backend.v5';
+const STORAGE_KEY = 'wt.mock-backend.v6';
 const API = '/api/v1';
 
 interface Account {
@@ -333,11 +333,13 @@ function deleteAccount(state: MockState, account: Account, body: unknown): Reply
 function createWeight(state: MockState, account: Account, body: unknown): Reply {
   const input = weightInput(body);
   if (!input) return error(400, 'weight must be a positive number');
+  const stats = bodyStats(account.user, input);
+  if (!stats) return error(400, NECK_ERROR);
   const weight: Weight = {
     id: state.nextId++,
     ...input,
     created: new Date().toISOString(),
-    ...bodyStats(account.user, input.weight),
+    ...stats,
   };
   account.weights.push(weight);
   return { status: 201, body: weight };
@@ -348,7 +350,9 @@ function updateWeight(account: Account, id: number, body: unknown): Reply {
   if (!existing) return error(404, 'NotFound');
   const input = weightInput(body);
   if (!input) return error(400, 'weight must be a positive number');
-  Object.assign(existing, input, bodyStats(account.user, input.weight));
+  const stats = bodyStats(account.user, input);
+  if (!stats) return error(400, NECK_ERROR);
+  Object.assign(existing, input, stats);
   return ok(existing);
 }
 
@@ -359,16 +363,47 @@ function deleteWeight(account: Account, id: number): Reply {
   return { status: 204, body: null };
 }
 
-/** BMI, and fat % by the Deurenberg formula; `null` when the profile lacks what they need. */
-function bodyStats(user: Account['user'], weight: number): Pick<Weight, 'bmi' | 'fatPercentage'> {
-  if (user.height === null) return { bmi: null, fatPercentage: null };
-  const bmi = weight / user.height ** 2;
+const NECK_ERROR = 'waist must be larger than neck';
+
+type BodyStats = Pick<Weight, 'bmi' | 'fatPercentage' | 'fatMethod'>;
+
+/**
+ * BMI, and fat % by the Navy method when the weigh-in has the measurements it needs (waist and
+ * neck, plus hip for women), else by Deurenberg; `null` fields when the profile lacks what they
+ * need. Returns `null` when Navy applies but the waist (+ hip) is not larger than the neck.
+ */
+function bodyStats(user: Account['user'], input: WeightInput): BodyStats | null {
+  if (user.height === null) return { bmi: null, fatPercentage: null, fatMethod: null };
+  const exactBmi = input.weight / user.height ** 2;
+  const bmi = round2(exactBmi);
+  const navy = navyFat(user.height * 100, user.male, input);
+  if (navy !== 'missing') {
+    return navy === null ? null : { bmi, fatPercentage: round2(navy), fatMethod: 'navy' };
+  }
   const age = ageOf(user.dateOfBirth);
-  const fatPercentage =
-    age === null || user.male === null
-      ? null
-      : 1.2 * bmi + 0.23 * age - 10.8 * (user.male ? 1 : 0) - 5.4;
-  return { bmi: round2(bmi), fatPercentage: fatPercentage === null ? null : round2(fatPercentage) };
+  if (age === null || user.male === null) return { bmi, fatPercentage: null, fatMethod: null };
+  const deurenberg = 1.2 * exactBmi + 0.23 * age - 10.8 * (user.male ? 1 : 0) - 5.4;
+  return { bmi, fatPercentage: round2(deurenberg), fatMethod: 'bmi' };
+}
+
+/** U.S. Navy body fat %, lengths in cm; `'missing'` without the measurements, `null` if they can't be right. */
+function navyFat(
+  heightCm: number,
+  male: boolean | null,
+  { waistInCm: waist, neckInCm: neck, hipInCm: hip }: WeightInput,
+): number | 'missing' | null {
+  if (male === null || waist === null || neck === null) return 'missing';
+  if (male) {
+    if (waist <= neck) return null;
+    return (
+      495 / (1.0324 - 0.19077 * Math.log10(waist - neck) + 0.15456 * Math.log10(heightCm)) - 450
+    );
+  }
+  if (hip === null) return 'missing';
+  if (waist + hip <= neck) return null;
+  return (
+    495 / (1.29579 - 0.35004 * Math.log10(waist + hip - neck) + 0.221 * Math.log10(heightCm)) - 450
+  );
 }
 
 function toUser(account: Account): User {
@@ -386,8 +421,16 @@ function ageOf(dateOfBirth: string | null, now = new Date()): number | null {
 
 function weightInput(body: unknown): WeightInput | null {
   if (!isRecord(body) || typeof body['weight'] !== 'number' || body['weight'] <= 0) return null;
-  const waist = body['waistInCm'];
-  return { weight: body['weight'], waistInCm: typeof waist === 'number' ? waist : null };
+  return {
+    weight: body['weight'],
+    waistInCm: numberOrNull(body['waistInCm']),
+    neckInCm: numberOrNull(body['neckInCm']),
+    hipInCm: numberOrNull(body['hipInCm']),
+  };
+}
+
+function numberOrNull(value: unknown): number | null {
+  return typeof value === 'number' ? value : null;
 }
 
 function credentials(body: unknown): { email: string; password: string } {
@@ -473,12 +516,18 @@ function seedState(): MockState {
   const weights: Weight[] = Array.from({ length: weeks }, (_, i) => {
     const weight = round2(98 - i * 0.15 + Math.sin(i / 4) * 1.2 + (i % 3) * 0.3);
     const created = new Date(Date.now() - (weeks - 1 - i) * 7 * 24 * 60 * 60 * 1000);
+    // Waist every 4th week, and from week 32 the neck too, so the chart mixes Navy and BMI points.
+    const input: WeightInput = {
+      weight,
+      waistInCm: i % 4 === 0 ? Math.round(100 - i / 4) : null,
+      neckInCm: i % 4 === 0 && i >= 32 ? 40 : null,
+      hipInCm: null,
+    };
     return {
       id: i + 2,
-      weight,
-      waistInCm: i % 4 === 0 ? 100 - i : null,
+      ...input,
       created: created.toISOString(),
-      ...bodyStats(user, weight),
+      ...(bodyStats(user, input) ?? { bmi: null, fatPercentage: null, fatMethod: null }),
     };
   });
   return {

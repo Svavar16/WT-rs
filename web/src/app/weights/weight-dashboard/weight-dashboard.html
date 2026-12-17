@@ -34,6 +34,9 @@
         <mat-card appearance="outlined">
           <mat-card-content>
             <app-weight-chart [times]="times()" [series]="bodySeries()" />
+            @if (showMethodLegend()) {
+              <p class="method-legend">{{ text.methodLegend }}</p>
+            }
           </mat-card-content>
         </mat-card>
       </div>
@@ -47,11 +50,17 @@
             @if (latest.bmi !== null) {
               <p>{{ text.bmi((latest.bmi | number: '1.0-1') ?? '') }}</p>
             }
-            @if (latest.fatPercentage !== null) {
-              <p>{{ text.fat((latest.fatPercentage | number: '1.0-1') ?? '') }}</p>
+            @if (latestFat()) {
+              <p>{{ latestFat() }}</p>
             }
             @if (latest.waistInCm !== null) {
               <p>{{ text.waist(latest.waistInCm) }}</p>
+            }
+            @if (latest.neckInCm !== null) {
+              <p>{{ text.neck(latest.neckInCm) }}</p>
+            }
+            @if (latest.hipInCm !== null) {
+              <p>{{ text.hip(latest.hipInCm) }}</p>
             }
           </mat-card-content>
         </mat-card>

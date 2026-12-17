@@ -5,9 +5,12 @@ const w = (id: number, weight: number, created: string): Weight => ({
   id,
   weight,
   waistInCm: null,
+  neckInCm: null,
+  hipInCm: null,
   created,
   bmi: null,
   fatPercentage: null,
+  fatMethod: null,
 });
 
 describe('goalProgress', () => {

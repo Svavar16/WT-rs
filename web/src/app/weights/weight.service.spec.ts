@@ -9,17 +9,23 @@ const older: Weight = {
   id: 1,
   weight: 90,
   waistInCm: null,
+  neckInCm: null,
+  hipInCm: null,
   created: '2026-11-01T08:00:00Z',
   bmi: 27.8,
   fatPercentage: 25,
+  fatMethod: 'bmi',
 };
 const newer: Weight = {
   id: 2,
   weight: 89,
   waistInCm: 95,
+  neckInCm: null,
+  hipInCm: null,
   created: '2026-11-08T08:00:00Z',
   bmi: 27.5,
   fatPercentage: 24.6,
+  fatMethod: 'bmi',
 };
 
 describe('WeightService', () => {
@@ -66,10 +72,12 @@ describe('WeightService', () => {
 
   it('adds a created weight in date order', async () => {
     await loadWith([older]);
-    const result = firstValueFrom(service.create({ weight: 89, waistInCm: 95 }));
+    const result = firstValueFrom(
+      service.create({ weight: 89, waistInCm: 95, neckInCm: null, hipInCm: null }),
+    );
     const req = http.expectOne('/api/v1/weights');
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ weight: 89, waistInCm: 95 });
+    expect(req.request.body).toEqual({ weight: 89, waistInCm: 95, neckInCm: null, hipInCm: null });
     req.flush(newer);
     await result;
     expect(service.weights()).toEqual([newer, older]);
@@ -78,7 +86,9 @@ describe('WeightService', () => {
   it('replaces an updated weight', async () => {
     await loadWith([newer, older]);
     const saved = { ...older, weight: 91 };
-    const result = firstValueFrom(service.update(1, { weight: 91, waistInCm: null }));
+    const result = firstValueFrom(
+      service.update(1, { weight: 91, waistInCm: null, neckInCm: null, hipInCm: null }),
+    );
     const req = http.expectOne('/api/v1/weights/1');
     expect(req.request.method).toBe('PUT');
     req.flush(saved);

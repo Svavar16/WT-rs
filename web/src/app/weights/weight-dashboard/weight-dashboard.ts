@@ -21,7 +21,7 @@ import { ChartSeries, WeightChart } from '../weight-chart/weight-chart';
 import { openWeightForm } from '../weight-form-dialog/weight-form-dialog';
 import { goalProgress } from '../weight-goal';
 import { CHART_RANGES, ChartRange, inRange } from '../weight-range';
-import { chronological, idealWeight, latestChange } from '../weight-stats';
+import { chronological, fatMethodOf, idealWeight, latestChange } from '../weight-stats';
 import { WeightService } from '../weight.service';
 import { weightsText } from '../weights.lang';
 
@@ -74,6 +74,7 @@ export class WeightDashboard {
       data: this.timeline().map((w) => w.weight),
       color: 'primary',
       dashed: false,
+      markers: [],
     },
     ...this.goalSeries(),
   ]);
@@ -83,14 +84,30 @@ export class WeightDashboard {
       data: this.timeline().map((w) => round1(w.bmi)),
       color: 'tertiary',
       dashed: false,
+      markers: [],
     },
     {
       label: weightsText.chartFat,
       data: this.timeline().map((w) => round1(w.fatPercentage)),
       color: 'secondary',
       dashed: false,
+      markers: this.timeline().map((w) =>
+        fatMethodOf(w) === 'navy'
+          ? { shape: 'triangle', note: weightsText.methodNavy }
+          : { shape: 'circle', note: w.fatPercentage === null ? '' : weightsText.methodBmi },
+      ),
     },
   ]);
+  /** The shape key under the body chart, only needed once a Navy point is in view. */
+  protected readonly showMethodLegend = computed(() =>
+    this.timeline().some((w) => fatMethodOf(w) === 'navy'),
+  );
+  protected readonly latestFat = computed(() => {
+    const latest = this.latest();
+    if (latest === null || latest.fatPercentage === null) return '';
+    const value = formatNumber(latest.fatPercentage, this.locale, '1.0-1');
+    return fatMethodOf(latest) === 'navy' ? weightsText.fatNavy(value) : weightsText.fatBmi(value);
+  });
 
   protected readonly goal = computed(() =>
     goalProgress(this.weights(), this.auth.user()?.goalWeight ?? null),
@@ -160,6 +177,7 @@ export class WeightDashboard {
             data: this.timeline().map(() => goal),
             color: 'outline',
             dashed: true,
+            markers: [],
           },
         ];
   }

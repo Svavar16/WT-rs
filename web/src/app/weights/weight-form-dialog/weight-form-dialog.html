@@ -21,6 +21,35 @@
         <mat-error>{{ text.waistRange }}</mat-error>
       }
     </mat-form-field>
+    <mat-form-field>
+      <mat-label>{{ text.neckLabel }}</mat-label>
+      <input
+        matInput
+        formControlName="neckInCm"
+        inputmode="decimal"
+        autocomplete="off"
+        [errorStateMatcher]="neckErrors"
+      />
+      @if (form.controls.neckInCm.hasError('decimal')) {
+        <mat-error>{{ text.invalidNumber }}</mat-error>
+      } @else if (form.controls.neckInCm.hasError('range')) {
+        <mat-error>{{ text.neckRange }}</mat-error>
+      } @else if (form.hasError('neckTooLarge')) {
+        <mat-error>{{ text.neckTooLarge }}</mat-error>
+      }
+    </mat-form-field>
+    @if (askHip) {
+      <mat-form-field>
+        <mat-label>{{ text.hipLabel }}</mat-label>
+        <input matInput formControlName="hipInCm" inputmode="decimal" autocomplete="off" />
+        @if (form.controls.hipInCm.hasError('decimal')) {
+          <mat-error>{{ text.invalidNumber }}</mat-error>
+        } @else if (form.controls.hipInCm.hasError('range')) {
+          <mat-error>{{ text.hipRange }}</mat-error>
+        }
+      </mat-form-field>
+    }
+    <p class="hint">{{ askHip ? text.navyHintWomen : text.navyHint }}</p>
   </mat-dialog-content>
   <mat-dialog-actions align="end">
     <button matButton type="button" mat-dialog-close>{{ text.cancel }}</button>

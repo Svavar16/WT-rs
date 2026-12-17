@@ -101,7 +101,6 @@
     "weights.ideal-title": "Miðað við hæðina þína",
     "weights.ideal-weight": "BMI 22 er {$kg} kg",
     "weights.bmi": "BMI {$value}",
-    "weights.fat": "Fita {$value}%",
     "weights.waist": "Mitti {$cm} cm",
     "weights.kg": "{$kg} kg",
     "weights.list-title": "Mínar skráningar",
@@ -186,6 +185,20 @@
     "routines.starting-weight-invalid": "Sláðu inn þyngd frá 0,5 upp í 500 kg",
     "routines.save": "Vista",
     "routines.weight-saved": "Upphafsþyngd vistuð",
-    "routines.weight-save-failed": "Ekki tókst að vista upphafsþyngdina"
+    "routines.weight-save-failed": "Ekki tókst að vista upphafsþyngdina",
+    "weights.neck": "Háls {$cm} cm",
+    "weights.hip": "Mjaðmir {$cm} cm",
+    "weights.fat-navy": "Fita {$value}% (Navy-aðferð)",
+    "weights.fat-bmi": "Fita {$value}% (áætlað út frá BMI)",
+    "weights.method-navy": "Navy-aðferð",
+    "weights.method-bmi": "Áætlað út frá BMI",
+    "weights.method-legend": "▲ Navy-aðferð (mitti og háls) · ● Áætlað út frá BMI",
+    "weights.neck-label": "Háls (cm, valfrjálst)",
+    "weights.hip-label": "Mjaðmir (cm, valfrjálst)",
+    "weights.navy-hint": "Skráðu mitti og háls til að fá nákvæmari fituprósentu (Navy-aðferð).",
+    "weights.navy-hint-women": "Skráðu mitti, háls og mjaðmir til að fá nákvæmari fituprósentu (Navy-aðferð).",
+    "weights.neck-range": "Verður að vera á milli 20 og 80 cm",
+    "weights.hip-range": "Verður að vera á milli 50 og 250 cm",
+    "weights.neck-too-large": "Verður að vera minna en mittið"
   }
 }
