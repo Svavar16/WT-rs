@@ -29,7 +29,7 @@ export const MOCK_LATENCY_MS = new InjectionToken<number>('MOCK_LATENCY_MS', {
 });
 
 // Bump the suffix when the seed changes, so stale browser data is ignored.
-const STORAGE_KEY = 'wt.mock-backend.v6';
+const STORAGE_KEY = 'wt.mock-backend.v7';
 const API = '/api/v1';
 
 interface Account {
@@ -45,6 +45,8 @@ interface MockState {
   /** The account the "session cookie" belongs to; `null` when signed out. */
   sessionUserId: number | null;
   nextId: number;
+  /** Failed logins per email, like the server's limiter: `since` is the first failure's epoch ms. */
+  loginFailures: Record<string, { count: number; since: number }>;
 }
 
 interface Reply {
@@ -283,10 +285,28 @@ function register(state: MockState, body: unknown): Reply {
   return { status: 201, body: toUser(account) };
 }
 
+const MAX_LOGIN_FAILURES = 5;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+
+/** Like the server: five wrong passwords for an email lock it for 15 minutes from the first. */
 function login(state: MockState, body: unknown): Reply {
   const { email, password } = credentials(body);
+  const key = email.toLowerCase();
+  const now = Date.now();
+  const failures = state.loginFailures[key];
+  const inWindow = failures !== undefined && now < failures.since + LOGIN_WINDOW_MS;
+  if (inWindow && failures.count >= MAX_LOGIN_FAILURES) {
+    const minutes = Math.ceil((failures.since + LOGIN_WINDOW_MS - now) / 60_000);
+    return error(429, `Too many failed attempts. Try again in ${minutes} minutes.`);
+  }
   const account = findByEmail(state, email);
-  if (!account || account.password !== password) return error(401, 'invalid email or password');
+  if (!account || account.password !== password) {
+    state.loginFailures[key] = inWindow
+      ? { count: failures.count + 1, since: failures.since }
+      : { count: 1, since: now };
+    return error(401, 'invalid email or password');
+  }
+  delete state.loginFailures[key];
   state.sessionUserId = account.user.id;
   return ok(toUser(account));
 }
@@ -535,5 +555,6 @@ function seedState(): MockState {
     // Start signed in so the app opens on the dashboard; Log out to see the auth pages.
     sessionUserId: user.id,
     nextId: weeks + 2,
+    loginFailures: {},
   };
 }

@@ -13,6 +13,7 @@
     "auth.to-register": "No account yet? Register",
     "auth.to-login": "Already have an account? Log in",
     "auth.login-failed": "Invalid email or password",
+    "auth.too-many-attempts": "Too many failed attempts. Try again in a few minutes.",
     "auth.register-failed": "Could not create the account",
     "reminders.title": "Sunday reminder",
     "reminders.description": "A notification on Sunday evening if you haven't added a weight that week.",

@@ -133,6 +133,7 @@ async fn register_creates_the_account_and_signs_in() {
     );
     let cookie = reply.set_cookie.unwrap();
     assert!(cookie.contains("HttpOnly"));
+    assert!(cookie.contains("Secure"), "HTTPS only: {cookie}");
     assert!(cookie.contains("Max-Age=2592000"), "30 days: {cookie}");
 
     let me = client.send("GET", "/api/v1/users/me", None).await;
@@ -331,6 +332,132 @@ async fn update_me_rejects_out_of_range_values() {
         let reply = client.send("PUT", "/api/v1/users/me", Some(body)).await;
         assert_eq!(reply.status, StatusCode::BAD_REQUEST);
     }
+}
+
+#[tokio::test]
+async fn sessions_are_stored_hashed() {
+    let mut client = Client::new().await;
+    client.register("a@b.is").await;
+    let token = client.cookie.clone().unwrap().replace("session=", "");
+
+    let stored: String = sqlx::query_scalar("SELECT id FROM sessions")
+        .fetch_one(&client.pool)
+        .await
+        .unwrap();
+
+    // A copy of the database alone isn't enough to sign in as anyone.
+    assert_ne!(stored, token);
+    assert_eq!(stored.len(), 64, "a hex SHA-256");
+}
+
+#[tokio::test]
+async fn login_locks_an_email_after_five_failures() {
+    let mut client = Client::new().await;
+    client.register("a@b.is").await;
+    let mut browser = client.other_browser();
+    let login = |password: &str| json!({ "email": "a@b.is", "password": password });
+
+    for _ in 0..5 {
+        let reply = browser
+            .send("POST", "/api/v1/auth/login", Some(login("wrongpassword")))
+            .await;
+        assert_eq!(reply.status, StatusCode::UNAUTHORIZED);
+    }
+    // Locked: even the right password is refused, so guessing learns nothing.
+    let locked = browser
+        .send("POST", "/api/v1/auth/login", Some(login("longenough")))
+        .await;
+    assert_eq!(locked.status, StatusCode::TOO_MANY_REQUESTS);
+    assert!(locked.body["error"].as_str().unwrap().contains("minutes"));
+
+    // Other emails are not affected.
+    client.other_browser().register("b@b.is").await;
+    let other = browser
+        .send(
+            "POST",
+            "/api/v1/auth/login",
+            Some(json!({ "email": "b@b.is", "password": "longenough" })),
+        )
+        .await;
+    assert_eq!(other.status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn a_successful_login_resets_the_failures() {
+    let mut client = Client::new().await;
+    client.register("a@b.is").await;
+    let mut browser = client.other_browser();
+    let login = |password: &str| json!({ "email": "a@b.is", "password": password });
+
+    for round in 0..2 {
+        for _ in 0..4 {
+            browser
+                .send("POST", "/api/v1/auth/login", Some(login("wrongpassword")))
+                .await;
+        }
+        let right = browser
+            .send("POST", "/api/v1/auth/login", Some(login("longenough")))
+            .await;
+        assert_eq!(right.status, StatusCode::OK, "round {round}");
+    }
+}
+
+#[tokio::test]
+async fn changing_the_password_signs_out_other_devices() {
+    let mut phone = Client::new().await;
+    phone.register("a@b.is").await;
+    let mut laptop = phone.other_browser();
+    laptop
+        .send(
+            "POST",
+            "/api/v1/auth/login",
+            Some(json!({ "email": "a@b.is", "password": "longenough" })),
+        )
+        .await;
+
+    let changed = phone
+        .send(
+            "PUT",
+            "/api/v1/users/me/password",
+            Some(json!({ "currentPassword": "longenough", "newPassword": "newpassword" })),
+        )
+        .await;
+
+    assert_eq!(changed.status, StatusCode::NO_CONTENT);
+    let on_phone = phone.send("GET", "/api/v1/users/me", None).await;
+    let on_laptop = laptop.send("GET", "/api/v1/users/me", None).await;
+    assert_eq!(
+        on_phone.status,
+        StatusCode::OK,
+        "this device stays signed in"
+    );
+    assert_eq!(on_laptop.status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn wrong_current_passwords_are_limited_too() {
+    let mut client = Client::new().await;
+    client.register("a@b.is").await;
+    let wrong = json!({ "currentPassword": "nope", "newPassword": "newpassword" });
+
+    for _ in 0..5 {
+        let reply = client
+            .send("PUT", "/api/v1/users/me/password", Some(wrong.clone()))
+            .await;
+        assert_eq!(reply.status, StatusCode::BAD_REQUEST);
+    }
+    let locked = client
+        .send(
+            "DELETE",
+            "/api/v1/users/me",
+            Some(json!({ "password": "longenough" })),
+        )
+        .await;
+
+    // 429, not 401: the session is fine, only the password checks are paused.
+    assert_eq!(locked.status, StatusCode::TOO_MANY_REQUESTS);
+    let me = client.send("GET", "/api/v1/users/me", None).await;
+    assert_eq!(me.status, StatusCode::OK);
 }
 
 #[tokio::test]

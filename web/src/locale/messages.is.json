@@ -199,6 +199,7 @@
     "weights.navy-hint-women": "Skráðu mitti, háls og mjaðmir til að fá nákvæmari fituprósentu (Navy-aðferð).",
     "weights.neck-range": "Verður að vera á milli 20 og 80 cm",
     "weights.hip-range": "Verður að vera á milli 50 og 250 cm",
-    "weights.neck-too-large": "Verður að vera minna en mittið"
+    "weights.neck-too-large": "Verður að vera minna en mittið",
+    "auth.too-many-attempts": "Of margar misheppnaðar tilraunir. Reyndu aftur eftir nokkrar mínútur."
   }
 }

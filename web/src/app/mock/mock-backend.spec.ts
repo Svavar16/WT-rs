@@ -76,6 +76,20 @@ describe('mockBackendInterceptor', () => {
     expect((err as HttpErrorResponse).error).toEqual({ error: 'invalid email or password' });
   });
 
+  it('locks an email for a while after five wrong passwords, like the server', async () => {
+    const attempt = (password: string) =>
+      status(post('/api/v1/auth/login', { email: DEMO_EMAIL, password }));
+    for (let i = 0; i < 5; i++) expect(await attempt('nope')).toBe(401);
+    expect(await attempt(DEMO_PASSWORD)).toBe(429);
+
+    vi.useFakeTimers({ now: Date.now() + 15 * 60 * 1000, toFake: ['Date'] });
+    try {
+      expect(await attempt(DEMO_PASSWORD)).toBe('ok');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('registers a new user with an empty profile and logs them in', async () => {
     const user = await post<User>('/api/v1/auth/register', {
       email: 'new@b.is',

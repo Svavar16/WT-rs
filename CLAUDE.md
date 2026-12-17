@@ -53,7 +53,13 @@ The user writes the Rust backend to learn Rust; Claude builds the frontend.
   renews the session (rolling 30 days, at most once a day), and the
   `CurrentUser` extractor: a `user: CurrentUser` handler parameter means
   "signed in only" (401 otherwise). Every query on user data is scoped to
-  `user.id`.
+  `user.id`. The database stores only the SHA-256 of each token
+  (`session_id`); the cookie is `Secure` unless `COOKIE_SECURE=false`.
+  `limiter.rs` (an `Extension`) answers 429 after 5 wrong passwords in 15
+  minutes, per email for login and per user for change password / delete
+  account; at most 4 argon2 runs at once; login with an unknown email still
+  runs argon2 (dummy hash) so timing doesn't reveal accounts. Changing the
+  password signs out the user's other sessions.
 - **Reminders** (`src/reminders/`): Web Push. `main` spawns `service::run`, which
   every 10 minutes sends the Sunday-evening (18:00 UTC) reminder to devices whose
   user has no weigh-in since Monday, at most once a week. The VAPID key is

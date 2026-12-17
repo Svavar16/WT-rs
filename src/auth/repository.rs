@@ -31,16 +31,13 @@ pub async fn find_credentials(
         .await
 }
 
-pub async fn create_session(
-    pool: &SqlitePool,
-    token: &str,
-    user_id: i64,
-) -> Result<(), sqlx::Error> {
+/// `id` is the token's hash (`session::session_id`), never the token itself.
+pub async fn create_session(pool: &SqlitePool, id: &str, user_id: i64) -> Result<(), sqlx::Error> {
     sqlx::query(
         "INSERT INTO sessions (id, user_id, expires_at)
          VALUES (?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+30 days'))",
     )
-    .bind(token)
+    .bind(id)
     .bind(user_id)
     .execute(pool)
     .await?;
@@ -49,35 +46,32 @@ pub async fn create_session(
 
 /// The user of a live session, and whether it is due for renewal: renewed sessions
 /// expire in 30 days, so one expiring within 29 was last renewed over a day ago.
-pub async fn find_session(
-    pool: &SqlitePool,
-    token: &str,
-) -> Result<Option<(i64, bool)>, sqlx::Error> {
+pub async fn find_session(pool: &SqlitePool, id: &str) -> Result<Option<(i64, bool)>, sqlx::Error> {
     sqlx::query_as(
         "SELECT user_id, expires_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+29 days')
          FROM sessions
          WHERE id = ? AND expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')",
     )
-    .bind(token)
+    .bind(id)
     .fetch_optional(pool)
     .await
 }
 
 /// Pushes the session's expiry out to 30 days from now (the rolling part).
-pub async fn renew_session(pool: &SqlitePool, token: &str) -> Result<(), sqlx::Error> {
+pub async fn renew_session(pool: &SqlitePool, id: &str) -> Result<(), sqlx::Error> {
     sqlx::query(
         "UPDATE sessions SET expires_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+30 days')
          WHERE id = ?",
     )
-    .bind(token)
+    .bind(id)
     .execute(pool)
     .await?;
     Ok(())
 }
 
-pub async fn delete_session(pool: &SqlitePool, token: &str) -> Result<(), sqlx::Error> {
+pub async fn delete_session(pool: &SqlitePool, id: &str) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM sessions WHERE id = ?")
-        .bind(token)
+        .bind(id)
         .execute(pool)
         .await?;
     Ok(())

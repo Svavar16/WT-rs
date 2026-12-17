@@ -4,7 +4,10 @@ use super::{
     model::{ChangePasswordInput, DeleteAccountInput, UpdateUserInput, User},
     repository,
 };
-use crate::{auth::password, error::AppError};
+use crate::{
+    auth::{limiter::LoginLimiter, password},
+    error::AppError,
+};
 
 pub async fn get_me(pool: &SqlitePool, id: i64) -> Result<User, AppError> {
     let row = repository::find_by_id(pool, id)
@@ -53,35 +56,56 @@ fn validate(input: &UpdateUserInput) -> Result<(), AppError> {
 }
 
 // A wrong password here is 400, not 401: the client treats 401 as "session expired".
+/// Also signs out every other device, in case the password was changed because
+/// someone else knew it; `session_id` (this device's) stays signed in.
 pub async fn change_password(
     pool: &SqlitePool,
+    limiter: &LoginLimiter,
     id: i64,
+    session_id: &str,
     input: ChangePasswordInput,
 ) -> Result<(), AppError> {
-    if !password_matches(pool, id, input.current_password).await? {
+    if !password_matches(pool, limiter, id, input.current_password).await? {
         return Err(AppError::BadRequest("Current password is wrong".into()));
     }
     password::check_length(&input.new_password)?;
     let hash = password::hash(input.new_password).await?;
     repository::set_password_hash(pool, id, &hash).await?;
+    repository::delete_other_sessions(pool, id, session_id).await?;
     Ok(())
 }
 
 pub async fn delete_account(
     pool: &SqlitePool,
+    limiter: &LoginLimiter,
     id: i64,
     input: DeleteAccountInput,
 ) -> Result<(), AppError> {
-    if !password_matches(pool, id, input.password).await? {
+    if !password_matches(pool, limiter, id, input.password).await? {
         return Err(AppError::BadRequest("Password is wrong".into()));
     }
     repository::delete(pool, id).await?;
     Ok(())
 }
 
-async fn password_matches(pool: &SqlitePool, id: i64, password: String) -> Result<bool, AppError> {
+/// The password check of a signed-in user, limited like login (a stolen session
+/// shouldn't make guessing the password easy): 429 after too many failures.
+async fn password_matches(
+    pool: &SqlitePool,
+    limiter: &LoginLimiter,
+    id: i64,
+    password: String,
+) -> Result<bool, AppError> {
+    let key = format!("user:{id}");
+    limiter.check(&key)?;
     let hash = repository::find_password_hash(pool, id)
         .await?
         .ok_or(AppError::NotFound)?;
-    password::verify(password, hash).await
+    let matches = password::verify(password, hash).await?;
+    if matches {
+        limiter.clear(&key);
+    } else {
+        limiter.record_failure(&key);
+    }
+    Ok(matches)
 }

@@ -8,6 +8,8 @@ pub mod routines;
 pub mod users;
 pub mod weights;
 
+use std::sync::Arc;
+
 use axum::{Extension, Json, Router, middleware, routing::get};
 use sqlx::SqlitePool;
 use tower_http::trace::TraceLayer;
@@ -69,6 +71,8 @@ pub fn build_router_with(pool: SqlitePool, gemini: routines::gemini::Gemini) -> 
         .merge(Scalar::with_url("/api/docs", openapi))
         .with_state(pool)
         .layer(Extension(gemini))
+        // Failed password attempts, shared by every request (see auth/limiter.rs).
+        .layer(Extension(Arc::new(auth::limiter::LoginLimiter::default())))
         .fallback(static_file)
         .layer(TraceLayer::new_for_http())
 }

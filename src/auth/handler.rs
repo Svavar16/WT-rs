@@ -1,8 +1,11 @@
-use axum::{Json, extract::State, http::StatusCode};
+use std::sync::Arc;
+
+use axum::{Extension, Json, extract::State, http::StatusCode};
 use axum_extra::extract::CookieJar;
 use sqlx::SqlitePool;
 
 use super::{
+    limiter::LoginLimiter,
     model::CredentialsInput,
     service,
     session::{COOKIE_NAME, removal_cookie, session_cookie},
@@ -41,14 +44,16 @@ pub async fn register(
     responses(
         (status = 200, description = "Signed in (sets the session cookie)", body = User),
         (status = 401, description = "Invalid email or password"),
+        (status = 429, description = "Too many failed attempts for this email; try again later"),
     )
 )]
 pub async fn login(
     State(pool): State<SqlitePool>,
+    Extension(limiter): Extension<Arc<LoginLimiter>>,
     jar: CookieJar,
     Json(input): Json<CredentialsInput>,
 ) -> Result<(CookieJar, Json<User>), AppError> {
-    let (user, token) = service::login(&pool, input).await?;
+    let (user, token) = service::login(&pool, &limiter, input).await?;
     Ok((jar.add(session_cookie(token)), Json(user)))
 }
 

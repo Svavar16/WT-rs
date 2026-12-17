@@ -46,6 +46,18 @@ describe('AuthLogin', () => {
     expect(el.querySelector('[role="alert"]')?.textContent).toContain(authText.loginFailed);
   });
 
+  it('shows the try-later message on 429', async () => {
+    await fillAndSubmit();
+    http
+      .expectOne('/api/v1/auth/login')
+      .flush(
+        { error: 'Too many failed attempts. Try again in 15 minutes.' },
+        { status: 429, statusText: 'Too Many Requests' },
+      );
+    TestBed.tick();
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(authText.tooManyAttempts);
+  });
+
   it('navigates home after logging in', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await fillAndSubmit();

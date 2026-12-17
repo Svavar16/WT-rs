@@ -1,4 +1,6 @@
-use axum::{Json, extract::State, http::StatusCode};
+use std::sync::Arc;
+
+use axum::{Extension, Json, extract::State, http::StatusCode};
 use axum_extra::extract::CookieJar;
 use sqlx::SqlitePool;
 
@@ -7,7 +9,10 @@ use super::{
     service,
 };
 use crate::{
-    auth::session::{CurrentUser, removal_cookie},
+    auth::{
+        limiter::LoginLimiter,
+        session::{COOKIE_NAME, CurrentUser, removal_cookie, session_id},
+    },
     error::AppError,
 };
 
@@ -54,17 +59,25 @@ pub async fn update_me(
     tag = "users",
     request_body = ChangePasswordInput,
     responses(
-        (status = 204, description = "Password changed"),
+        (status = 204, description = "Password changed; other devices are signed out"),
         (status = 400, description = "Current password is wrong, or the new one is too short"),
         (status = 401, description = "Not signed in"),
+        (status = 429, description = "Too many wrong passwords; try again later"),
     )
 )]
 pub async fn change_password(
     State(pool): State<SqlitePool>,
+    Extension(limiter): Extension<Arc<LoginLimiter>>,
     user: CurrentUser,
+    jar: CookieJar,
     Json(input): Json<ChangePasswordInput>,
 ) -> Result<StatusCode, AppError> {
-    service::change_password(&pool, user.id, input).await?;
+    // `CurrentUser` means the cookie is there; it names the session to keep.
+    let current = jar
+        .get(COOKIE_NAME)
+        .map(|c| session_id(c.value()))
+        .unwrap_or_default();
+    service::change_password(&pool, &limiter, user.id, &current, input).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -77,14 +90,16 @@ pub async fn change_password(
         (status = 204, description = "Account, weigh-ins and sessions deleted; signed out"),
         (status = 400, description = "Password is wrong"),
         (status = 401, description = "Not signed in"),
+        (status = 429, description = "Too many wrong passwords; try again later"),
     )
 )]
 pub async fn delete_me(
     State(pool): State<SqlitePool>,
+    Extension(limiter): Extension<Arc<LoginLimiter>>,
     user: CurrentUser,
     jar: CookieJar,
     Json(input): Json<DeleteAccountInput>,
 ) -> Result<(StatusCode, CookieJar), AppError> {
-    service::delete_account(&pool, user.id, input).await?;
+    service::delete_account(&pool, &limiter, user.id, input).await?;
     Ok((StatusCode::NO_CONTENT, jar.remove(removal_cookie())))
 }
