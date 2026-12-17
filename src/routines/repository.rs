@@ -1,6 +1,6 @@
 use sqlx::SqlitePool;
 
-use super::model::RoutineRow;
+use super::model::{Completion, RoutineRow};
 
 pub async fn latest(pool: &SqlitePool, user_id: i64) -> Result<Option<RoutineRow>, sqlx::Error> {
     sqlx::query_as(
@@ -67,4 +67,56 @@ pub async fn latest_weight(pool: &SqlitePool, user_id: i64) -> Result<Option<f64
     .bind(user_id)
     .fetch_optional(pool)
     .await
+}
+
+pub async fn completions(
+    pool: &SqlitePool,
+    routine_id: i64,
+) -> Result<Vec<Completion>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT week, day, exercise, completed_at FROM routine_completions
+         WHERE routine_id = ? ORDER BY week, day, exercise",
+    )
+    .bind(routine_id)
+    .fetch_all(pool)
+    .await
+}
+
+/// Marks an exercise done. Marking it again keeps the first time.
+pub async fn mark_completed(
+    pool: &SqlitePool,
+    routine_id: i64,
+    position: (i64, i64, i64),
+) -> Result<(), sqlx::Error> {
+    let (week, day, exercise) = position;
+    sqlx::query(
+        "INSERT INTO routine_completions (routine_id, week, day, exercise) VALUES (?, ?, ?, ?)
+         ON CONFLICT (routine_id, week, day, exercise) DO NOTHING",
+    )
+    .bind(routine_id)
+    .bind(week)
+    .bind(day)
+    .bind(exercise)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub async fn unmark_completed(
+    pool: &SqlitePool,
+    routine_id: i64,
+    position: (i64, i64, i64),
+) -> Result<(), sqlx::Error> {
+    let (week, day, exercise) = position;
+    sqlx::query(
+        "DELETE FROM routine_completions
+         WHERE routine_id = ? AND week = ? AND day = ? AND exercise = ?",
+    )
+    .bind(routine_id)
+    .bind(week)
+    .bind(day)
+    .bind(exercise)
+    .execute(pool)
+    .await?;
+    Ok(())
 }

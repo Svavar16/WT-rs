@@ -1163,3 +1163,58 @@ async fn the_starting_weight_can_be_changed_without_using_up_the_90_days() {
     let reply = other.send("PUT", &path, Some(body)).await;
     assert_eq!(reply.status, StatusCode::NOT_FOUND, "not their routine");
 }
+
+#[tokio::test]
+async fn finished_exercises_are_remembered_per_week_day_and_exercise() {
+    let (url, _received) = fake_gemini(StatusCode::OK, gemini_plan()).await;
+    let mut client = routine_client(url).await;
+    let routine = client
+        .send("POST", "/api/v1/routines", Some(preferences()))
+        .await;
+    let path = format!("/api/v1/routines/{}/completions", routine.body["id"]);
+
+    let reply = client.send("GET", &path, None).await;
+    assert_eq!(reply.status, StatusCode::OK);
+    assert_eq!(reply.body, json!([]));
+
+    let mark = |week: i64, day: i64, exercise: i64, done: bool| json!({ "week": week, "day": day, "exercise": exercise, "done": done });
+    let reply = client.send("PUT", &path, Some(mark(3, 2, 0, true))).await;
+    assert_eq!(reply.status, StatusCode::NO_CONTENT, "{}", reply.body);
+    client.send("PUT", &path, Some(mark(3, 2, 0, true))).await;
+    client.send("PUT", &path, Some(mark(1, 0, 0, true))).await;
+
+    let reply = client.send("GET", &path, None).await;
+    let done = reply.body.as_array().expect("a list");
+    assert_eq!(done.len(), 2, "marking twice is still one entry");
+    assert_eq!(
+        (done[0]["week"].clone(), done[0]["day"].clone()),
+        (json!(1), json!(0))
+    );
+    assert_eq!(
+        (done[1]["week"].clone(), done[1]["day"].clone()),
+        (json!(3), json!(2))
+    );
+    assert!(done[1]["completedAt"].is_string());
+
+    client.send("PUT", &path, Some(mark(3, 2, 0, false))).await;
+    let reply = client.send("GET", &path, None).await;
+    assert_eq!(reply.body.as_array().map(Vec::len), Some(1), "unmarked");
+
+    for body in [
+        mark(0, 0, 0, true),
+        mark(14, 0, 0, true),
+        mark(1, 9, 0, true),
+        mark(1, 0, 9, true),
+        mark(1, -1, 0, true),
+    ] {
+        let reply = client.send("PUT", &path, Some(body.clone())).await;
+        assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{body}");
+    }
+
+    let mut other = client.other_browser();
+    other.register("someone@else.is").await;
+    let reply = other.send("GET", &path, None).await;
+    assert_eq!(reply.status, StatusCode::NOT_FOUND, "not their routine");
+    let reply = other.send("PUT", &path, Some(mark(1, 0, 0, true))).await;
+    assert_eq!(reply.status, StatusCode::NOT_FOUND, "not their routine");
+}

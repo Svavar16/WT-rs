@@ -66,6 +66,23 @@ export interface StartingWeightInput {
   weightKg: number;
 }
 
+/** Body of `PUT /routines/{id}/completions`. `week` is 1-based, as shown in the app. */
+export interface CompletionInput {
+  week: number;
+  day: number;
+  exercise: number;
+  done: boolean;
+}
+
+/** One finished exercise, from `GET /routines/{id}/completions`. */
+export interface Completion {
+  week: number;
+  day: number;
+  exercise: number;
+  /** ISO-8601, when it was first marked. */
+  completedAt: string;
+}
+
 /** Body of `GET /routines/current`. */
 export interface CurrentRoutine {
   routine: Routine | null;

@@ -55,4 +55,7 @@ export const routinesText = {
   generating: $localize`:Routine; shown while the AI works@@routines.generating:Making your routine. This can take up to a minute…`,
   generated: $localize`:Routine; snackbar after generating@@routines.generated:Your routine is ready`,
   generateFailed: $localize`:Routine; error when generating fails@@routines.generate-failed:Could not generate a routine`,
+  markFinished: $localize`:Routine; button to mark an exercise as done@@routines.mark-finished:Mark as done`,
+  markUnfinished: $localize`:Routine; button to undo marking an exercise as done@@routines.mark-unfinished:Undo done`,
+  completionFailed: $localize`:Routine; error when marking an exercise done fails@@routines.completion-failed:Could not save that`,
 };

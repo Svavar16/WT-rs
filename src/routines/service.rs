@@ -13,7 +13,8 @@ use sqlx::SqlitePool;
 use super::{
     gemini::Gemini,
     model::{
-        CurrentRoutine, Plan, Progression, Routine, RoutineInput, RoutineRow, StartingWeightInput,
+        Completion, CompletionInput, CurrentRoutine, Plan, Progression, Routine, RoutineInput,
+        RoutineRow, StartingWeightInput,
     },
     repository,
 };
@@ -144,6 +145,58 @@ pub async fn set_starting_weight(
         .await?
         .ok_or(AppError::NotFound)?;
     to_routine(row)
+}
+
+/// The finished exercises of one of the user's routines.
+pub async fn completions(
+    pool: &SqlitePool,
+    user_id: i64,
+    id: i64,
+) -> Result<Vec<Completion>, AppError> {
+    repository::find(pool, user_id, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    Ok(repository::completions(pool, id).await?)
+}
+
+/// Marks (or unmarks) one exercise of a week. The position must exist in the template.
+pub async fn set_completion(
+    pool: &SqlitePool,
+    user_id: i64,
+    id: i64,
+    input: &CompletionInput,
+) -> Result<(), AppError> {
+    let row = repository::find(pool, user_id, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    let plan: Plan = serde_json::from_str(&row.plan)
+        .map_err(|e| AppError::Internal(format!("stored routine is invalid: {e}")))?;
+
+    let no_such_exercise = || AppError::BadRequest("No such exercise in this routine".into());
+    if !(1..=i64::from(PLAN_WEEKS)).contains(&input.week) {
+        return Err(no_such_exercise());
+    }
+    // Weeks 1 and 2 use the template's week 1 and 2; later weeks repeat them.
+    let template_week = ((input.week - 1) % 2) as usize;
+    let template = plan.weeks.get(template_week).ok_or_else(no_such_exercise)?;
+    let day = usize::try_from(input.day)
+        .ok()
+        .and_then(|d| template.days.get(d))
+        .ok_or_else(no_such_exercise)?;
+    let has_exercise = usize::try_from(input.exercise)
+        .ok()
+        .is_some_and(|e| e < day.exercises.len());
+    if !has_exercise {
+        return Err(no_such_exercise());
+    }
+
+    let position = (input.week, input.day, input.exercise);
+    if input.done {
+        repository::mark_completed(pool, id, position).await?;
+    } else {
+        repository::unmark_completed(pool, id, position).await?;
+    }
+    Ok(())
 }
 
 fn validate(input: &RoutineInput) -> Result<(), AppError> {
@@ -315,13 +368,13 @@ fn plan_schema(days_per_week: u8) -> Value {
         "type": "object",
         "properties": {
             "name": { "type": "string" },
-            "sets": { "type": "integer", "minimum": 1, "maximum": 10 },
+            "sets": { "type": "integer" },
             "reps": int_or_null,
             "seconds": int_or_null,
             "weightKg": { "type": ["number", "null"] },
-            "restSeconds": { "type": "integer", "minimum": 0, "maximum": 600 },
+            "restSeconds": { "type": "integer" },
             "progression": { "type": "string", "enum": ["weight", "reps", "seconds", "none"] },
-            "weeklyMultiplier": { "type": "number", "minimum": 1.0, "maximum": 1.05 },
+            "weeklyMultiplier": { "type": "number" },
             "notes": { "type": ["string", "null"] },
         },
         "required": ["name", "sets", "reps", "seconds", "weightKg", "restSeconds",
@@ -331,7 +384,7 @@ fn plan_schema(days_per_week: u8) -> Value {
         "type": "object",
         "properties": {
             "name": { "type": "string" },
-            "exercises": { "type": "array", "items": exercise, "minItems": 1, "maxItems": 12 },
+            "exercises": { "type": "array", "items": exercise },
         },
         "required": ["name", "exercises"],
     });

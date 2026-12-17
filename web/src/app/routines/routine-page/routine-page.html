@@ -56,8 +56,25 @@
                 @for (exercise of day.exercises; track $index; let exerciseIndex = $index) {
                   <li>
                     <div class="exercise-row">
+                      <button
+                        matIconButton
+                        type="button"
+                        data-action="toggle-done"
+                        [class.is-finished]="isDone(dayIndex, exerciseIndex)"
+                        [attr.aria-label]="
+                          isDone(dayIndex, exerciseIndex) ? text.markUnfinished : text.markFinished
+                        "
+                        [attr.aria-pressed]="isDone(dayIndex, exerciseIndex)"
+                        (click)="toggleDone(dayIndex, exerciseIndex)"
+                      >
+                        <mat-icon>{{
+                          isDone(dayIndex, exerciseIndex) ? 'check_box' : 'check_box_outline_blank'
+                        }}</mat-icon>
+                      </button>
                       <div class="exercise-text">
-                        <span class="name">{{ exercise.name }}</span>
+                        <span class="name" [class.finished]="isDone(dayIndex, exerciseIndex)">{{
+                          exercise.name
+                        }}</span>
                         <span class="detail">{{ describe(exercise) }}</span>
                         @if (exercise.notes) {
                           <span class="note">{{ exercise.notes }}</span>

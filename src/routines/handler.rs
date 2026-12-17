@@ -7,7 +7,9 @@ use sqlx::SqlitePool;
 
 use super::{
     gemini::Gemini,
-    model::{CurrentRoutine, Routine, RoutineInput, StartingWeightInput},
+    model::{
+        Completion, CompletionInput, CurrentRoutine, Routine, RoutineInput, StartingWeightInput,
+    },
     service,
 };
 use crate::{auth::session::CurrentUser, error::AppError};
@@ -75,4 +77,46 @@ pub async fn set_starting_weight(
     Ok(Json(
         service::set_starting_weight(&pool, user.id, id, &input).await?,
     ))
+}
+
+#[utoipa::path(
+    get,
+    path = "/routines/{id}/completions",
+    tag = "routines",
+    params(("id" = i64, Path, description = "Routine id")),
+    responses(
+        (status = 200, description = "The finished exercises, in week, day, exercise order", body = [Completion]),
+        (status = 401, description = "Not signed in"),
+        (status = 404, description = "No such routine for this user"),
+    )
+)]
+pub async fn completions(
+    State(pool): State<SqlitePool>,
+    user: CurrentUser,
+    Path(id): Path<i64>,
+) -> Result<Json<Vec<Completion>>, AppError> {
+    Ok(Json(service::completions(&pool, user.id, id).await?))
+}
+
+#[utoipa::path(
+    put,
+    path = "/routines/{id}/completions",
+    tag = "routines",
+    params(("id" = i64, Path, description = "Routine id")),
+    request_body = CompletionInput,
+    responses(
+        (status = 204, description = "Saved"),
+        (status = 400, description = "No such exercise in this routine"),
+        (status = 401, description = "Not signed in"),
+        (status = 404, description = "No such routine for this user"),
+    )
+)]
+pub async fn set_completion(
+    State(pool): State<SqlitePool>,
+    user: CurrentUser,
+    Path(id): Path<i64>,
+    Json(input): Json<CompletionInput>,
+) -> Result<StatusCode, AppError> {
+    service::set_completion(&pool, user.id, id, &input).await?;
+    Ok(StatusCode::NO_CONTENT)
 }

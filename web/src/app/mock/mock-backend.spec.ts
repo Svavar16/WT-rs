@@ -315,6 +315,24 @@ describe('mockBackendInterceptor', () => {
     expect(await status(put('/api/v1/routines/999/starting-weight', { weightKg: 40 }))).toBe(404);
   });
 
+  it('remembers the finished exercises of the routine', async () => {
+    const { routine } = await get<{ routine: Routine }>('/api/v1/routines/current');
+    const url = `/api/v1/routines/${routine.id}/completions`;
+    expect(await get<unknown[]>(url)).toEqual([]);
+    expect(await status(put(url, { week: 2, day: 0, exercise: 0, done: true }))).toBe('ok');
+    expect(await status(put(url, { week: 1, day: 0, exercise: 0, done: true }))).toBe('ok');
+    const done = await get<{ week: number; day: number; exercise: number }[]>(url);
+    expect(done.map((c) => [c.week, c.day, c.exercise])).toEqual([
+      [1, 0, 0],
+      [2, 0, 0],
+    ]);
+    await put(url, { week: 2, day: 0, exercise: 0, done: false });
+    expect(await get<unknown[]>(url)).toHaveLength(1);
+    expect(await status(put(url, { week: 14, day: 0, exercise: 0, done: true }))).toBe(400);
+    expect(await status(put(url, { week: 1, day: 0, exercise: 99, done: true }))).toBe(400);
+    expect(await status(get('/api/v1/routines/999/completions'))).toBe(404);
+  });
+
   it('404s unknown API routes', async () => {
     await post('/api/v1/auth/logout', null);
     expect(await status(get('/api/v1/nope'))).toBe(404);

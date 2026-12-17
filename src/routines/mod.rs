@@ -15,4 +15,5 @@ pub fn router() -> OpenApiRouter<SqlitePool> {
         .routes(routes!(handler::current))
         .routes(routes!(handler::generate))
         .routes(routes!(handler::set_starting_weight))
+        .routes(routes!(handler::completions, handler::set_completion))
 }
