@@ -23,7 +23,7 @@ import { NotifyService } from '../../shared/notify.service';
 import { RoutineForm } from '../routine-form/routine-form';
 import { Exercise, RoutineInput } from '../routine.model';
 import { currentWeek, planForWeek } from '../routine-progression';
-import { RoutineService } from '../routine.service';
+import { RoutineService, completionKey } from '../routine.service';
 import { routinesText } from '../routines.lang';
 
 @Component({
@@ -107,6 +107,22 @@ export class RoutinePage implements OnInit {
     if (!routine) return;
     this.chosenWeek.set(Math.min(routine.weeks, Math.max(1, this.week() + by)));
     this.editing.set(null);
+  }
+
+  protected isDone(day: number, exercise: number): boolean {
+    return this.routines.completedKeys().has(completionKey(this.week(), day, exercise));
+  }
+
+  /** Marks or unmarks an exercise in the week on screen. */
+  protected toggleDone(day: number, exercise: number): void {
+    const routine = this.routine();
+    if (!routine) return;
+    this.routines
+      .setCompletion(routine.id, { week: this.week(), day, exercise }, !this.isDone(day, exercise))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        error: (err: unknown) => this.notify.error(err, routinesText.completionFailed),
+      });
   }
 
   /** Which of the two template weeks the week on screen comes from. */

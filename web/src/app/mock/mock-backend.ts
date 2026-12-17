@@ -8,7 +8,14 @@ import {
 import { InjectionToken, inject } from '@angular/core';
 import { Observable, delay, mergeMap, of, throwError, timer } from 'rxjs';
 import { User } from '../users/user.model';
-import { Plan, Routine, RoutineInput, StartingWeightInput } from '../routines/routine.model';
+import {
+  Completion,
+  CompletionInput,
+  Plan,
+  Routine,
+  RoutineInput,
+  StartingWeightInput,
+} from '../routines/routine.model';
 import { Weight, WeightInput } from '../weights/weight.model';
 
 /**
@@ -29,7 +36,7 @@ export const MOCK_LATENCY_MS = new InjectionToken<number>('MOCK_LATENCY_MS', {
 });
 
 // Bump the suffix when the seed changes, so stale browser data is ignored.
-const STORAGE_KEY = 'wt.mock-backend.v7';
+const STORAGE_KEY = 'wt.mock-backend.v8';
 const API = '/api/v1';
 
 interface Account {
@@ -38,6 +45,8 @@ interface Account {
   weights: Weight[];
   /** The latest generated routine. */
   routine: Routine | null;
+  /** Finished exercises of `routine`. */
+  completions: Completion[];
 }
 
 interface MockState {
@@ -106,6 +115,13 @@ function protectedHandler(
   const startingWeight = /^\/routines\/(\d+)\/starting-weight$/.exec(path);
   if (startingWeight && method === 'PUT') {
     return (a) => setStartingWeight(a, Number(startingWeight[1]), body);
+  }
+
+  const completions = /^\/routines\/(\d+)\/completions$/.exec(path);
+  if (completions) {
+    const id = Number(completions[1]);
+    if (method === 'GET') return (a) => listCompletions(a, id);
+    if (method === 'PUT') return (a) => setCompletion(a, id, body);
   }
 
   const match = /^\/weights\/(\d+)$/.exec(path);
@@ -179,6 +195,39 @@ function setStartingWeight(account: Account, id: number, body: unknown): Reply {
   if (!exercise) return error(400, 'No such exercise in this routine');
   exercise.weightKg = Math.round(input.weightKg * 100) / 100;
   return ok(routine);
+}
+
+/** Like the server: the finished exercises, in week, day, exercise order. */
+function listCompletions(account: Account, id: number): Reply {
+  if (account.routine?.id !== id) return error(404, 'NotFound');
+  const sorted = [...account.completions].sort(
+    (a, b) => a.week - b.week || a.day - b.day || a.exercise - b.exercise,
+  );
+  return ok(sorted);
+}
+
+/** Like the server: marks or unmarks one exercise; marking it again keeps the first time. */
+function setCompletion(account: Account, id: number, body: unknown): Reply {
+  const routine = account.routine;
+  if (!routine || routine.id !== id) return error(404, 'NotFound');
+  const input = body as CompletionInput;
+  const weekInRange = input.week >= 1 && input.week <= routine.weeks;
+  const exercise = weekInRange
+    ? routine.plan.weeks[(input.week - 1) % 2]?.days[input.day]?.exercises[input.exercise]
+    : undefined;
+  if (!exercise) return error(400, 'No such exercise in this routine');
+  const same = (c: Completion) =>
+    c.week === input.week && c.day === input.day && c.exercise === input.exercise;
+  account.completions = account.completions.filter((c) => !same(c) || input.done);
+  if (input.done && !account.completions.some(same)) {
+    account.completions.push({
+      week: input.week,
+      day: input.day,
+      exercise: input.exercise,
+      completedAt: new Date().toISOString(),
+    });
+  }
+  return { status: 204, body: null };
 }
 
 function mockPlan(daysPerWeek: number): Plan {
@@ -279,6 +328,7 @@ function register(state: MockState, body: unknown): Reply {
     password,
     weights: [],
     routine: null,
+    completions: [],
   };
   state.accounts.push(account);
   state.sessionUserId = account.user.id;
@@ -551,7 +601,7 @@ function seedState(): MockState {
     };
   });
   return {
-    accounts: [{ user, password: DEMO_PASSWORD, weights, routine: seedRoutine() }],
+    accounts: [{ user, password: DEMO_PASSWORD, weights, routine: seedRoutine(), completions: [] }],
     // Start signed in so the app opens on the dashboard; Log out to see the auth pages.
     sessionUserId: user.id,
     nextId: weeks + 2,

@@ -43,7 +43,7 @@ describe('RoutinePage', () => {
     },
   };
 
-  async function render(current: CurrentRoutine) {
+  async function render(current: CurrentRoutine, completions: unknown[] = []) {
     TestBed.configureTestingModule({
       imports: [RoutinePage],
       providers: [
@@ -57,6 +57,9 @@ describe('RoutinePage', () => {
     const fixture = TestBed.createComponent(RoutinePage);
     fixture.detectChanges();
     http.expectOne('/api/v1/routines/current').flush(current);
+    if (current.routine) {
+      http.expectOne(`/api/v1/routines/${current.routine.id}/completions`).flush(completions);
+    }
     await fixture.whenStable();
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
@@ -64,6 +67,7 @@ describe('RoutinePage', () => {
   beforeEach(() => {
     confirm.mockReset();
     notify.success.mockReset();
+    notify.error.mockReset();
   });
   afterEach(() => http.verify());
 
@@ -102,6 +106,7 @@ describe('RoutinePage', () => {
       nextGenerationAt: '2027-03-01T00:00:00.000Z',
       available: true,
     });
+    http.expectOne(`/api/v1/routines/${squatRoutine.id}/completions`).flush([]);
     await fixture.whenStable();
     expect(notify.success).toHaveBeenCalledWith(routinesText.generated);
     expect(el.textContent).toContain('Squat');
@@ -143,6 +148,69 @@ describe('RoutinePage', () => {
     expect(notify.success).toHaveBeenCalledWith(routinesText.weightSaved);
     expect(el.querySelector('input[name="startingWeight"]')).toBeNull();
     expect(el.textContent).toContain('82.5 kg');
+  });
+
+  it('marks an exercise as done on the server and undoes it', async () => {
+    const { fixture, el } = await render({
+      routine: squatRoutine,
+      nextGenerationAt: '2027-03-01T00:00:00.000Z',
+      available: true,
+    });
+    const toggle = () => el.querySelector<HTMLButtonElement>('[data-action="toggle-done"]');
+    expect(toggle()?.getAttribute('aria-pressed')).toBe('false');
+
+    toggle()?.click();
+    fixture.detectChanges();
+    expect(toggle()?.getAttribute('aria-pressed')).toBe('true');
+    expect(el.querySelector('.name')?.classList.contains('finished')).toBe(true);
+    const mark = http.expectOne({
+      method: 'PUT',
+      url: `/api/v1/routines/${squatRoutine.id}/completions`,
+    });
+    expect(mark.request.body).toEqual({ week: 1, day: 0, exercise: 0, done: true });
+    mark.flush(null, { status: 204, statusText: 'No Content' });
+
+    toggle()?.click();
+    const unmark = http.expectOne({
+      method: 'PUT',
+      url: `/api/v1/routines/${squatRoutine.id}/completions`,
+    });
+    expect(unmark.request.body).toEqual({ week: 1, day: 0, exercise: 0, done: false });
+    unmark.flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    expect(toggle()?.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('shows the exercises that were already finished when the page loads', async () => {
+    const { el } = await render(
+      { routine: squatRoutine, nextGenerationAt: '2027-03-01T00:00:00.000Z', available: true },
+      [{ week: 1, day: 0, exercise: 0, completedAt: '2026-12-17T08:00:00.000Z' }],
+    );
+    expect(el.querySelector('[data-action="toggle-done"]')?.getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('undoes the mark and says so when the server refuses it', async () => {
+    const { fixture, el } = await render({
+      routine: squatRoutine,
+      nextGenerationAt: '2027-03-01T00:00:00.000Z',
+      available: true,
+    });
+    el.querySelector<HTMLButtonElement>('[data-action="toggle-done"]')?.click();
+    const mark = http.expectOne({
+      method: 'PUT',
+      url: `/api/v1/routines/${squatRoutine.id}/completions`,
+    });
+    mark.flush(
+      { error: 'No such exercise in this routine' },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await fixture.whenStable();
+    expect(el.querySelector('[data-action="toggle-done"]')?.getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+    expect(notify.error).toHaveBeenCalledWith(expect.anything(), routinesText.completionFailed);
   });
 
   it('explains when the server is not set up', async () => {

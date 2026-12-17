@@ -60,6 +60,28 @@ pub struct StartingWeightInput {
     pub weight_kg: f64,
 }
 
+/// Body of `PUT /routines/{id}/completions`: marks one exercise finished, or not.
+/// `week` is 1-based as shown in the app; `day` and `exercise` are 0-based.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct CompletionInput {
+    pub week: i64,
+    pub day: i64,
+    pub exercise: i64,
+    pub done: bool,
+}
+
+/// A finished exercise, from `GET /routines/{id}/completions`.
+#[derive(FromRow, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Completion {
+    pub week: i64,
+    pub day: i64,
+    pub exercise: i64,
+    /// ISO-8601, when it was first marked.
+    pub completed_at: String,
+}
+
 // ---- What Gemini makes (validated, then stored and returned as is) ----------------
 
 /// Which number grows each week, multiplied by `weeklyMultiplier`.
