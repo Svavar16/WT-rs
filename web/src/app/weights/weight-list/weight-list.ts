@@ -53,9 +53,13 @@ export class WeightList {
       .subscribe({ error: (err: unknown) => this.notify.error(err, weightsText.loadFailed) });
   }
 
-  /** "Nov 27, 2026 · Waist 88 cm · Neck 40 cm", built here so the template adds no stray whitespace. */
-  protected detail(weight: Weight): string {
-    const parts = [formatDate(weight.created, 'mediumDate', this.locale)];
+  protected date(weight: Weight): string {
+    return formatDate(weight.created, 'mediumDate', this.locale);
+  }
+
+  /** "Waist 88 cm · Neck 40 cm" on its own line, so a phone doesn't cut it off; '' without any. */
+  protected measurements(weight: Weight): string {
+    const parts: string[] = [];
     if (weight.waistInCm !== null) parts.push(weightsText.waist(weight.waistInCm));
     if (weight.neckInCm !== null) parts.push(weightsText.neck(weight.neckInCm));
     if (weight.hipInCm !== null) parts.push(weightsText.hip(weight.hipInCm));

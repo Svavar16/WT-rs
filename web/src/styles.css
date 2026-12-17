@@ -14,6 +14,16 @@ body {
   margin: 0 auto;
   padding: 24px 16px 96px;
 }
+/* Phones: page headings sit closer to the toolbar and the content, to save vertical space. */
+@media (max-width: 600px) {
+  .page {
+    padding-top: 16px;
+  }
+  .page h1 {
+    margin: 0 0 16px;
+    font-size: 1.75rem;
+  }
+}
 /* Element + class beats Material's own mat-card-content / mat-dialog-content display rules. */
 .stack,
 mat-card-content.stack,

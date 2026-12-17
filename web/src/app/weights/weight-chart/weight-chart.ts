@@ -60,6 +60,11 @@ const DAY_MS = 86_400_000;
       position: relative;
       height: 280px;
     }
+    @media (max-width: 600px) {
+      .chart-box {
+        height: 220px;
+      }
+    }
   `,
 })
 export class WeightChart {

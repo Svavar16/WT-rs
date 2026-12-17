@@ -41,7 +41,7 @@
         </mat-card>
       </div>
       <div class="summary">
-        <mat-card appearance="outlined">
+        <mat-card appearance="outlined" class="first-on-phone">
           <mat-card-header
             ><mat-card-title>{{ text.latestTitle }}</mat-card-title></mat-card-header
           >
@@ -65,7 +65,7 @@
           </mat-card-content>
         </mat-card>
         @if (goal(); as goal) {
-          <mat-card appearance="outlined">
+          <mat-card appearance="outlined" class="first-on-phone">
             <mat-card-header
               ><mat-card-title>{{ text.goalTitle }}</mat-card-title></mat-card-header
             >
