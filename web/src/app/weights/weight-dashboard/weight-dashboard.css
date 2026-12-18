@@ -17,6 +17,10 @@
   .dashboard {
     grid-template-columns: 1fr;
   }
+  /* A card's min-content width otherwise stretches the one column past the page padding. */
+  .dashboard mat-card {
+    min-width: 0;
+  }
   /* One column: lift the latest weigh-in and the goal above the charts, the rest stays below. */
   .charts,
   .summary {
@@ -29,12 +33,15 @@
 /* Phones: the Material card titles and the big numbers are scaled down, so the cards read as one stack. */
 @media (max-width: 600px) {
   .big {
-    font-size: 1.5rem;
+    font-size: 1.375rem;
     margin: 4px 0;
   }
   mat-card-title {
     font-size: 1.125rem;
     line-height: 1.4;
+  }
+  mat-card-content p {
+    font-size: 0.9375rem;
   }
 }
 .range {

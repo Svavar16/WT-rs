@@ -21,7 +21,7 @@ body {
   }
   .page h1 {
     margin: 0 0 16px;
-    font-size: 1.75rem;
+    font-size: 1.5rem;
   }
 }
 /* Element + class beats Material's own mat-card-content / mat-dialog-content display rules. */

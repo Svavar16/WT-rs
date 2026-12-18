@@ -62,7 +62,7 @@ const DAY_MS = 86_400_000;
     }
     @media (max-width: 600px) {
       .chart-box {
-        height: 220px;
+        height: 190px;
       }
     }
   `,
